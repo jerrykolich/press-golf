@@ -28,7 +28,16 @@
     { id: 'rose-creek', name: 'Rose Creek (Edmond, OK)',
       par: [4, 4, 5, 3, 4, 4, 3, 5, 4, 4, 4, 4, 3, 5, 3, 4, 4, 5],
       si: [6, 16, 2, 14, 4, 8, 12, 18, 10, 5, 1, 7, 11, 13, 17, 3, 9, 15],
-      tees: [['Black', 73.0, 123], ['Blue', 70.7, 117], ['White', 68.0, 111]] }
+      tees: [['Black', 73.0, 123], ['Blue', 70.7, 117], ['White', 68.0, 111]] },
+    { id: 'blue-hills', name: 'Blue Hills CC (Kansas City, MO)',
+      par: [5, 4, 4, 4, 3, 5, 4, 3, 4, 4, 4, 3, 5, 3, 4, 4, 4, 5],
+      si: [7, 13, 3, 1, 15, 5, 9, 17, 11, 14, 8, 16, 2, 18, 4, 6, 12, 10],
+      tees: [['Black', 75.8, 134], ['Blue', 74.2, 133], ['Blue/White', 73.2, 131], ['White', 72.2, 130],
+             ['White/Gold', 71.4, 123], ['Gold', 69.9, 121], ['Gold/Red', 68.9, 116], ['Red', 66.8, 112]] },
+    { id: 'falcon-ridge', name: 'Falcon Ridge (Lenexa, KS)',
+      par: [4, 4, 4, 4, 3, 5, 3, 5, 4, 4, 5, 3, 4, 3, 5, 3, 5, 4],
+      si: [17, 5, 9, 1, 15, 7, 11, 13, 3, 8, 4, 18, 2, 16, 14, 10, 12, 6],
+      tees: [['Black', 72.7, 136], ['Blue', 70.5, 126], ['White', 69.3, 122]] }
   ];
   function applyCourse(r, id, tee) {
     const c = COURSES.find(x => x.id === id);

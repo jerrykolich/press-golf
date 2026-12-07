@@ -24,7 +24,11 @@
     { id: 'denton-cc', name: 'Denton Country Club (Argyle, TX)',
       par: [4, 4, 3, 4, 4, 4, 4, 3, 5, 4, 5, 3, 4, 4, 4, 3, 5, 4],
       si: [4, 2, 8, 10, 6, 14, 12, 18, 16, 7, 15, 17, 1, 9, 3, 11, 5, 13],
-      tees: [['Black', 72.4, 135], ['Blue', 71.0, 133], ['White', 68.0, 120]] }
+      tees: [['Black', 72.4, 135], ['Blue', 71.0, 133], ['White', 68.0, 120]] },
+    { id: 'rose-creek', name: 'Rose Creek (Edmond, OK)',
+      par: [4, 4, 5, 3, 4, 4, 3, 5, 4, 4, 4, 4, 3, 5, 3, 4, 4, 5],
+      si: [6, 16, 2, 14, 4, 8, 12, 18, 10, 5, 1, 7, 11, 13, 17, 3, 9, 15],
+      tees: [['Black', 73.0, 123], ['Blue', 70.7, 117], ['White', 68.0, 111]] }
   ];
   function applyCourse(r, id, tee) {
     const c = COURSES.find(x => x.id === id);

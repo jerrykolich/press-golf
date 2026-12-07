@@ -75,6 +75,8 @@ dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-w
 dialog::backdrop{background:#0008}
 .die{width:48px;height:48px;padding:0;font:700 26px 'Barlow Condensed',sans-serif;border:2px solid var(--ink);border-radius:10px}
 .die.g{opacity:.55;text-decoration:line-through}
+.rules summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.rules ul{margin:4px 0 0;padding-left:20px}.rules li{margin:6px 0;font-size:15px}
 .hide{display:none!important}
 @media(prefers-reduced-motion:no-preference){.result{transition:background .2s}}
 </style>
@@ -123,6 +125,33 @@ function strip(S) {
   return '<div class="strip">' + R.players.map((p, i) => `<div><span>${esc(p.name)}</span><b class="${cls(S.totals[i])}">${sgn(S.totals[i])}</b></div>`).join('') + '</div>';
 }
 
+const RULES = {
+  hawk: [
+    'Flip a tee on hole 1 to set the order. The Hawk rotates through that order each hole. You can re-flip partway through the round.',
+    'After each player tees off, the Hawk can take him as a partner. Once the next player hits, the Hawk can no longer take the one before.',
+    'The Hawk can also go alone. A lone Hawk wins or loses the bet from each opponent.',
+    'The player the Hawk takes can dump him. The dumper becomes the Hawk, the bet doubles, and he can still take anyone who hasn\'t hit or go alone. There is no limit on dumps.',
+    'Either side can hammer to double the hole, and the other side can hammer back. Declining a hammer concedes the hole at the value before it.',
+    'Best net ball wins the hole, with strokes off the low man. Ties push and nothing carries over.',
+    'Payout: in 2 on 2, each player wins or loses the bet. In 2 on 3, the 3 each win or lose the bet and the pair splits that total.',
+    'Whoever is losing the most is the Hawk on the last couple of holes.'
+  ],
+  sixes: [
+    'Four players in two carts. Three 6-hole matches: holes 1–6 drivers together, holes 7–12 drivers with the other cart\'s passenger, holes 13–18 cart partners.',
+    'Each hole is worth a dice roll in dollars. A 2 is the goucher and is worth $0.',
+    'A Pre$$, called before the hole, adds a die to that hole and every hole left in the match. It resets to 1 die when a new match starts.',
+    'A hammer doubles the number of dice on that hole only. Declining a hammer concedes the hole at the dice before it.',
+    'Best net ball wins. Each player on the winning team wins the dice total, and each loser pays it. Ties push with no roll.'
+  ],
+  nine: [
+    'Three players, 9 points a hole, on net scores.',
+    'All different: 5-3-1. One low with two tied: 5-2-2. Two tied low: 4-4-1. All tied: 3-3-3.',
+    'Optional: if the low score beats both others by 2 or more, he takes all 9.',
+    'Money: each pair settles their point difference times the point value. A 5-2-2 hole at $1 is +$6, −$3, −$3.',
+    'Only the player down the most can Pre$$. Each Pre$$ raises the point value for the rest of the round.'
+  ]
+};
+const rulesHtml = g => `<details class="rules"><summary>How to play ${g === 'sixes' ? '6/6/6' : g === 'nine' ? '9 Point' : 'Hawk'}</summary><ul>${(RULES[g === 'wolf' ? 'hawk' : g] || RULES.hawk).map(t => `<li>${t}</li>`).join('')}</ul></details>`;
 let flip = null; // re-flip in progress: array of player indexes tapped so far
 function renderPlay() {
   const S = C.scoreRound(R), H = S.holes[cur], hole = R.holes[cur], P = R.players;
@@ -199,7 +228,8 @@ ${NN ? '' : SX ? `  <div class="card">
       <button class="sq" data-dn="${i}" aria-label="${esc(p.name)} minus">−</button><div class="sc" ${hs ? '' : 'style="opacity:.4"'}>${hs ? esc(sc) : par}</div><button class="sq" data-up="${i}" aria-label="${esc(p.name)} plus">+</button></div>`; }).join('')}
   </div>
   <div class="result" id="res">${res}</div>
-  <button id="resetHole" style="width:100%;margin-top:12px">Reset hole ${cur + 1}</button>`;
+  <button id="resetHole" style="width:100%;margin-top:12px">Reset hole ${cur + 1}</button>
+  <div class="card" style="margin-top:12px">${rulesHtml(R.game || 'hawk')}</div>`;
   const on = (sel, fn) => { const e = $(sel); if (e) e.onclick = fn; };
   on('#resetHole', () => ask(`Clear everything on hole ${cur + 1}? Other holes stay as they are.`, () => { R.holes[cur] = C.blankHole(); save(); }));
   on('#prev', () => { cur = (cur + 17) % 18; flip = null; render(); });
@@ -285,6 +315,7 @@ function renderSetup() {
   $('#v-setup').innerHTML = `
   <div class="card"><h2>Game</h2>
     <select id="game">${opt('hawk', R.game || 'hawk', 'Hawk')}${opt('wolf', R.game, 'Wolf')}${opt('sixes', R.game, '6/6/6 dice (4 players)')}${opt('nine', R.game, '9 Point (3 players)')}</select>
+    ${rulesHtml(R.game || 'hawk')}
     <label style="display:block;margin-top:10px"><span class="lbl">Play for</span><select id="ptsMode">${opt('money', R.pointsOnly ? 'points' : 'money', 'Money ($)')}${opt('points', R.pointsOnly ? 'points' : 'money', 'Points only (no $)')}</select></label>
     ${R.game === 'nine' ? `<div class="f" style="margin-top:10px">
       <label><span class="lbl">Point value ($)</span><input id="ptv" inputmode="decimal" value="${esc(r.pointValue ?? 1)}"></label>
@@ -401,7 +432,7 @@ async function connect() {
 
 load(); cur = firstOpen();
 window.addEventListener('hashchange', render);
-document.addEventListener('focusout', () => setTimeout(() => { if (location.hash === '#setup' && !document.activeElement?.matches?.('#v-setup input')) renderSetup(); }, 0));
+document.addEventListener('focusout', () => setTimeout(() => { if (location.hash === '#setup' && !document.activeElement?.matches?.('#v-setup input')) render(); }, 0));
 render(); connect();
 }
 </script>

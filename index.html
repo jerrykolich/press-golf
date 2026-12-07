@@ -100,6 +100,7 @@ const PTS = () => !!(R && R.pointsOnly);
 const money = v => PTS() ? (v < 0 ? '−' : '') + Math.abs(v).toFixed(Math.abs(v) % 1 ? 2 : 0) + ' pts' : (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(Math.abs(v) % 1 ? 2 : 0);
 const sgn = v => v > 0 ? '+' + money(v) : v < 0 ? money(v) : money(0);
 const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSf4e8m6VHfK5PlAeppSMeVLNuob1L24M61sRXKi8IkZK8L_zg/viewform'; // Jerry's Google Form link (https://forms.gle/...). The feedback card shows once this is set.
 const KEY = 'hawk-round-v2';
 let R, cur = 0, db = null, saveT = null, applyingRemote = false;
 
@@ -351,7 +352,8 @@ function renderSetup() {
     <div class="grid18">${g18('par', 'Par')}${g18('si', 'Hcp')}</div></div>
   <div class="card"><button id="newR" class="sp" style="width:100%">Start a new round (same players)</button>
     <button id="wipe" style="width:100%;margin-top:8px;color:var(--lose)">Clear round and players</button>
-    <p class="note">Clearing keeps the course, game and rule settings.</p></div>`;
+    <p class="note">Clearing keeps the course, game and rule settings.</p></div>
+  ${FEEDBACK_URL ? `<div class="card"><h2>Ideas or problems?</h2><p class="note" style="margin-top:0">Want a game or course added, or found something off? Tell us.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--green);color:#fff" href="${FEEDBACK_URL}" target="_blank" rel="noopener">Suggest a game, course or fix</a></div>` : ''}`;
   const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
   const bind = (id, fn) => $(id).onchange = e => { fn(e.target.value); save(); };
   document.querySelectorAll('[data-pn]').forEach(e => e.onchange = () => { P[+e.dataset.pn].name = e.value.trim() || 'Player'; save(); });

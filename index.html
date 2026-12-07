@@ -137,7 +137,7 @@ const RULES = {
     'Whoever is losing the most is the Hawk on the last couple of holes.'
   ],
   sixes: [
-    'Four players in two carts. Three 6-hole matches: holes 1–6 drivers together, holes 7–12 drivers with the other cart\'s passenger, holes 13–18 cart partners.',
+    'Four players in two carts. Three 6-hole matches (a 6/6/6): holes 1–6 drivers together, holes 7–12 drivers with the other cart\'s passenger, holes 13–18 cart partners.',
     'Each hole is worth a dice roll in dollars. A 2 is the goucher and is worth $0.',
     'A Pre$$, called before the hole, adds a die to that hole and every hole left in the match. It resets to 1 die when a new match starts.',
     'A hammer doubles the number of dice on that hole only. Declining a hammer concedes the hole at the dice before it.',
@@ -151,7 +151,7 @@ const RULES = {
     'Only the player down the most can Pre$$. Each Pre$$ raises the point value for the rest of the round.'
   ]
 };
-const rulesHtml = g => `<details class="rules"><summary>How to play ${g === 'sixes' ? '6/6/6' : g === 'nine' ? '9 Point' : 'Hawk'}</summary><ul>${(RULES[g === 'wolf' ? 'hawk' : g] || RULES.hawk).map(t => `<li>${t}</li>`).join('')}</ul></details>`;
+const rulesHtml = g => `<details class="rules"><summary>How to play ${g === 'sixes' ? 'Dicey Roll' : g === 'nine' ? '9 Point' : 'Hawk'}</summary><ul>${(RULES[g === 'wolf' ? 'hawk' : g] || RULES.hawk).map(t => `<li>${t}</li>`).join('')}</ul></details>`;
 let flip = null; // re-flip in progress: array of player indexes tapped so far
 function renderPlay() {
   const S = C.scoreRound(R), H = S.holes[cur], hole = R.holes[cur], P = R.players;
@@ -275,7 +275,7 @@ ${NN ? '' : SX ? `  <div class="card">
 }
 
 function summaryText(S) {
-  const P = R.players, lines = [`PRE$$ ${R.game === 'sixes' ? '6/6/6' : R.game === 'nine' ? '9 Point' : 'Hawk'} ${R.course.name ? '· ' + R.course.name + ' ' : ''}· ${new Date(R.updatedAt).toLocaleDateString()}`];
+  const P = R.players, lines = [`PRE$$ ${R.game === 'sixes' ? 'Dicey Roll' : R.game === 'nine' ? '9 Point' : 'Hawk'} ${R.course.name ? '· ' + R.course.name + ' ' : ''}· ${new Date(R.updatedAt).toLocaleDateString()}`];
   P.forEach((p, i) => lines.push(`${p.name}: ${sgn(S.totals[i])}`));
   if (S.settle.length && !PTS()) { lines.push('', 'Settle up:'); S.settle.forEach(t => lines.push(`${P[t.from].name} pays ${P[t.to].name} ${money(t.amount)}`)); }
   return R.game === 'wolf' ? lines.join('\n').replace(/Hawk/g, 'Wolf') : lines.join('\n');
@@ -314,7 +314,7 @@ function renderSetup() {
   const carts = R.carts || [0, 1, 2, 3];
   $('#v-setup').innerHTML = `
   <div class="card"><h2>Game</h2>
-    <select id="game">${opt('hawk', R.game || 'hawk', 'Hawk')}${opt('wolf', R.game, 'Wolf')}${opt('sixes', R.game, '6/6/6 dice (4 players)')}${opt('nine', R.game, '9 Point (3 players)')}</select>
+    <select id="game">${opt('hawk', R.game || 'hawk', 'Hawk')}${opt('wolf', R.game, 'Wolf')}${opt('sixes', R.game, 'Dicey Roll (4 players)')}${opt('nine', R.game, '9 Point (3 players)')}</select>
     ${rulesHtml(R.game || 'hawk')}
     <label style="display:block;margin-top:10px"><span class="lbl">Play for</span><select id="ptsMode">${opt('money', R.pointsOnly ? 'points' : 'money', 'Money ($)')}${opt('points', R.pointsOnly ? 'points' : 'money', 'Points only (no $)')}</select></label>
     ${R.game === 'nine' ? `<div class="f" style="margin-top:10px">
@@ -400,7 +400,7 @@ function render() {
   const v = ['play', 'card', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'play';
   document.querySelectorAll('main>section').forEach(s => s.classList.toggle('hide', s.id !== 'v-' + v));
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
-  $('#sub').textContent = (R.game === 'sixes' ? '6/6/6 dice' : R.game === 'nine' ? '9 Point' : 'Hawk') + ' · ' + (R.course.name ? R.course.name + ' · ' : '') + R.players.length + ' players' + (R.game === 'sixes' ? '' : R.game === 'nine' ? (PTS() ? '' : ' · ' + money(R.rules.pointValue || 1) + '/pt') : ' · ' + money(R.baseBet) + ' base');
+  $('#sub').textContent = (R.game === 'sixes' ? 'Dicey Roll' : R.game === 'nine' ? '9 Point' : 'Hawk') + ' · ' + (R.course.name ? R.course.name + ' · ' : '') + R.players.length + ' players' + (R.game === 'sixes' ? '' : R.game === 'nine' ? (PTS() ? '' : ' · ' + money(R.rules.pointValue || 1) + '/pt') : ' · ' + money(R.baseBet) + ' base');
   if (v === 'play') renderPlay(); else if (v === 'card') renderCard(); else if (!document.activeElement?.matches?.('#v-setup input')) renderSetup();
   wolfify(); noDollars();
 }

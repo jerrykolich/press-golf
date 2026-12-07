@@ -20,7 +20,11 @@
     { id: 'firekeeper', name: 'Firekeeper (Mayetta)',
       par: [4, 4, 4, 5, 3, 5, 3, 4, 4, 4, 5, 4, 3, 5, 4, 3, 4, 4],
       si: [13, 5, 7, 1, 17, 9, 15, 11, 3, 12, 10, 4, 16, 2, 8, 18, 14, 6],
-      tees: [['Notah', 77.1, 137], ['Eagle', 74.3, 130], ['Buffalo', 71.8, 126], ['Bear', 69.6, 122]] }
+      tees: [['Notah', 77.1, 137], ['Eagle', 74.3, 130], ['Buffalo', 71.8, 126], ['Bear', 69.6, 122]] },
+    { id: 'denton-cc', name: 'Denton Country Club (Argyle, TX)',
+      par: [4, 4, 3, 4, 4, 4, 4, 3, 5, 4, 5, 3, 4, 4, 4, 3, 5, 4],
+      si: [4, 2, 8, 10, 6, 14, 12, 18, 16, 7, 15, 17, 1, 9, 3, 11, 5, 13],
+      tees: [['Black', 72.4, 135], ['Blue', 71.0, 133], ['White', 68.0, 120]] }
   ];
   function applyCourse(r, id, tee) {
     const c = COURSES.find(x => x.id === id);

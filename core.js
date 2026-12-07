@@ -1,0 +1,283 @@
+/* Hawk scoring core. Pure functions, no DOM. Browser: window.HawkCore. Node: module.exports. */
+(function (root) {
+  const DEFAULT_SI = [7, 15, 3, 11, 1, 17, 9, 13, 5, 8, 16, 4, 12, 2, 18, 10, 14, 6];
+  const DEFAULT_PAR = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5];
+  const V = 3;
+  // Preset courses (men's tees). Source: golfpass.com scorecards, Dec 2026. Check against the card in the cart.
+  const COURSES = [
+    { id: 'shadow-glen', name: 'Shadow Glen (Olathe)',
+      par: [4, 5, 4, 3, 5, 4, 4, 3, 4, 5, 4, 3, 4, 4, 3, 4, 4, 5],
+      si: [6, 10, 14, 18, 4, 2, 12, 16, 8, 1, 7, 15, 3, 13, 17, 5, 9, 11],
+      tees: [['Black', 74.6, 136], ['Black/Green', 73.2, 134], ['Green', 72.4, 132], ['Green/Silver', 70.9, 127], ['Silver', 70.1, 126], ['Silver/Gold', 68.4, 124], ['Gold', 67.1, 120]] },
+    { id: 'falcon-lakes', name: 'Falcon Lakes (Basehor)',
+      par: [4, 4, 3, 4, 5, 4, 4, 3, 4, 4, 4, 4, 5, 4, 3, 5, 3, 4],
+      si: [6, 10, 18, 8, 16, 2, 12, 14, 4, 3, 9, 1, 13, 5, 15, 17, 11, 7],
+      tees: [['Black', 74.5, 132], ['Black/Blue', 73.2, 128], ['Blue', 72.1, 128], ['Blue/White', 71.1, 125], ['White', 70.2, 122], ['White/Gold', 68.3, 119], ['Gold', 67.3, 116], ['Gold/Red', 65.0, 111], ['Red', 63.0, 105]] },
+    { id: 'topeka-cc', name: 'Topeka Country Club',
+      par: [4, 4, 4, 3, 5, 3, 4, 4, 4, 4, 3, 5, 3, 4, 5, 4, 4, 4],
+      si: [9, 13, 5, 17, 1, 7, 11, 15, 3, 10, 12, 14, 8, 2, 4, 16, 6, 18],
+      tees: [['Blue', 72.7, 132], ['White', 71.2, 130], ['Gold', 68.9, 124]] },
+    { id: 'firekeeper', name: 'Firekeeper (Mayetta)',
+      par: [4, 4, 4, 5, 3, 5, 3, 4, 4, 4, 5, 4, 3, 5, 4, 3, 4, 4],
+      si: [13, 5, 7, 1, 17, 9, 15, 11, 3, 12, 10, 4, 16, 2, 8, 18, 14, 6],
+      tees: [['Notah', 77.1, 137], ['Eagle', 74.3, 130], ['Buffalo', 71.8, 126], ['Bear', 69.6, 122]] }
+  ];
+  function applyCourse(r, id, tee) {
+    const c = COURSES.find(x => x.id === id);
+    if (!c) { r.course.preset = ''; return; }
+    const t = c.tees.find(x => x[0] === tee) || c.tees[Math.floor(c.tees.length / 2)];
+    Object.assign(r.course, { preset: c.id, tee: t[0], name: c.name + ' · ' + t[0], par: c.par.slice(), si: c.si.slice(), rating: t[1], slope: t[2] });
+  }
+
+  function blankHole() { return { bet: null, hawk: null, picks: [], dice: [], presses: 0, pressBy: [], undo: [], hammers: [], declined: false, scores: {} }; }
+
+  function newRound(players) {
+    players = players || [
+      { name: 'Player 1', hi: 10 }, { name: 'Player 2', hi: 10 },
+      { name: 'Player 3', hi: 10 }, { name: 'Player 4', hi: 10 }
+    ];
+    return {
+      v: V,
+      game: 'hawk',          // 'hawk' or 'sixes' (6/6/6 dice game, 4 players)
+      carts: [0, 1, 2, 3],   // 6/6/6 seats: driver 1, passenger 1, driver 2, passenger 2
+      id: Date.now().toString(36),
+      updatedAt: Date.now(),
+      course: { name: '', par: DEFAULT_PAR.slice(), si: DEFAULT_SI.slice(), slope: 113, rating: 72 },
+      players,
+      orders: [{ from: 0, order: players.map((_, i) => i) }], // tee-flip order; a re-flip adds an entry
+      baseBet: 2,
+      rules: {
+        scoring: 'low',       // 'low' net off low man, 'full', 'gross'
+        allowance: 100,
+        loneMult: 1,          // lone Hawk: 1x each opponent
+        dumpMult: 2,          // partner dumps the Hawk: bet doubles
+        payout: 'pot',        // 'pot' fixed hole value split by side, 'split' each loser pays bet split among winners, 'each' every loser pays every winner
+        loserHawkHoles: 2,    // the player losing the most is Hawk on the last N holes
+        maxHammers: 5,
+        pointValue: 1, pressAdd: 1, nineSweep: false, ninePay: 'pairs', // 9 Point
+        segments: ['drivers', 'cross', 'carts'] // 6/6/6 pairing for holes 1-6, 7-12, 13-18
+      },
+      holes: Array.from({ length: 18 }, blankHole)
+    };
+  }
+
+  function courseHandicap(hi, c) {
+    const slope = Number(c.slope) || 113, rating = Number(c.rating);
+    const par = c.par.reduce((a, b) => a + Number(b || 0), 0);
+    return Math.round(Number(hi || 0) * slope / 113 + (rating > 0 ? rating - par : 0));
+  }
+  // A player can play a different tee: his own slope and rating, same pars and hole handicaps.
+  function teeFor(r, p) {
+    const c = COURSES.find(x => x.id === r.course.preset);
+    const t = c && p.tee && c.tees.find(x => x[0] === p.tee);
+    return t ? Object.assign({}, r.course, { rating: t[1], slope: t[2] }) : r.course;
+  }
+  function playingHandicaps(r) {
+    const ch = r.players.map(p => Math.round(courseHandicap(p.hi, teeFor(r, p)) * (r.rules.allowance / 100)));
+    if (r.rules.scoring === 'gross') return ch.map(() => 0);
+    if (r.rules.scoring === 'low') { const low = Math.min(...ch); return ch.map(x => x - low); }
+    return ch;
+  }
+  function strokesOnHole(ph, si) {
+    if (ph <= 0) return ph < 0 ? -strokesOnHole(-ph, 19 - si) : 0;
+    return Math.floor(ph / 18) + ((ph % 18) >= si ? 1 : 0);
+  }
+
+  function orderAt(r, h) {
+    let o = r.orders[0];
+    for (const x of r.orders) if (x.from <= h && x.from >= o.from) o = x;
+    return o;
+  }
+  // Who is Hawk on hole h. totals = money before hole h (for the "loser is Hawk" holes).
+  function hawkFor(r, h, totals) {
+    const hole = r.holes[h];
+    if (hole.hawk != null) return hole.hawk;
+    const o = orderAt(r, h);
+    const lateFrom = 18 - (Number(r.rules.loserHawkHoles) || 0);
+    if (h >= lateFrom && totals && totals.some(t => t !== 0)) {
+      const low = Math.min(...totals);
+      return o.order.find(i => totals[i] === low);
+    }
+    return o.order[(h - o.from) % o.order.length];
+  }
+  function baseBetFor(r, h) {
+    const b = r.holes[h].bet;
+    return b != null && b !== '' && isFinite(Number(b)) ? Number(b) : Number(r.baseBet);
+  }
+  const has = v => v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v));
+
+  // Replays the Hawk's picks: a player index = take him, 'dump' = the taken player dumps the Hawk
+  // (he becomes Hawk, bet doubles, may take someone else), 'alone' = current Hawk plays alone. No limit on dumps.
+  function resolvePicks(picks, hawk) {
+    const st = { hawk, partner: null, dumps: 0, alone: false, dumped: [] };
+    for (const x of picks || []) {
+      if (typeof x === 'number' && st.partner == null && !st.alone && x !== st.hawk && !st.dumped.includes(x)) st.partner = x;
+      else if (x === 'dump' && st.partner != null) { st.dumped.push(st.hawk); st.hawk = st.partner; st.partner = null; st.dumps++; }
+      else if (x === 'alone' && st.partner == null) st.alone = true;
+    }
+    return st;
+  }
+
+  // Sides and money for one hole. hawk = the Hawk who teed off (before any dump).
+  function scoreHole(r, h, hawk) { // Hawk
+    const hole = r.holes[h], P = r.players, n = P.length;
+    const ph = playingHandicaps(r), si = Number(r.course.si[h]) || (h + 1);
+    const strokes = ph.map(p => strokesOnHole(p, si));
+    // A blank score counts as par: only birdies and bogeys need entering.
+    const par = Number(r.course.par[h]) || 4;
+    const gross = P.map((_, i) => has(hole.scores[i]) ? Number(hole.scores[i]) : par);
+    const net = gross.map((g, i) => g - strokes[i]);
+    const out = { hawk, origHawk: hawk, net, strokes, delta: Array(n).fill(0), complete: false, bet: baseBetFor(r, h) };
+    const hm = hole.hammers.slice(0, r.rules.maxHammers);
+    const counted = hole.declined ? hm.length - 1 : hm.length;
+    let mult = Math.pow(2, Math.max(0, counted));
+    const pk = resolvePicks(hole.picks, hawk);
+    Object.assign(out, { hawk: pk.hawk, partner: pk.partner, dumps: pk.dumps, alone: pk.alone, dumped: pk.dumped });
+    mult *= Math.pow(Number(r.rules.dumpMult) || 1, pk.dumps);
+    if (pk.alone) mult *= Number(r.rules.loneMult) || 1;
+    const hawkSide = pk.alone ? [pk.hawk] : pk.partner != null ? [pk.hawk, pk.partner] : null;
+    out.mult = mult;
+    out.value = out.bet * mult * (n - 1);
+    if (!hawkSide) return out;
+    const otherSide = P.map((_, i) => i).filter(i => !hawkSide.includes(i));
+    // Hole value = bet x the bigger side's head count. Each side splits it evenly:
+    // 2v2 each player wins/loses the bet; lone Hawk wins/loses the bet from each opponent; in 2v3 the pair wins or loses 1.5x.
+    out.value = out.bet * mult * Math.max(hawkSide.length, otherSide.length);
+    out.hawkSide = hawkSide; out.otherSide = otherSide;
+    let winner;
+    if (hole.declined && hm.length) { winner = hm[hm.length - 1]; out.conceded = true; }
+    else {
+      const best = s => Math.min(...s.map(i => net[i]));
+      out.hawkBest = best(hawkSide); out.otherBest = best(otherSide);
+      winner = out.hawkBest < out.otherBest ? 'hawk' : out.hawkBest > out.otherBest ? 'other' : 'push';
+    }
+    out.complete = true; out.winner = winner;
+    if (winner === 'push') return out;
+    const W = winner === 'hawk' ? hawkSide : otherSide, L = winner === 'hawk' ? otherSide : hawkSide;
+    const unit = out.bet * mult;
+    let wEach, lEach;
+    if (r.rules.payout === 'each') { wEach = unit * L.length; lEach = unit * W.length; }
+    else if (r.rules.payout === 'split') { lEach = unit; wEach = unit * L.length / W.length; }
+    else { wEach = out.value / W.length; lEach = out.value / L.length; }
+    W.forEach(i => out.delta[i] = wEach); L.forEach(i => out.delta[i] = -lEach);
+    return out;
+  }
+
+  /* ---------- 6/6/6 dice game (4 players, two carts) ----------
+     Seats: r.carts = [driver1, passenger1, driver2, passenger2] (player indexes).
+     Three 6-hole matches, each with its own pairing. Hole value = dice in dollars, a 2 (goucher) is $0.
+     Each Pre$$ adds a die to that hole and every later hole of that 6-hole match. Hammer doubles that hole only. */
+  const PAIRINGS = {
+    drivers: { name: 'Drivers', teams: c => [[c[0], c[2]], [c[1], c[3]]] },
+    cross: { name: 'Drivers and passengers', teams: c => [[c[0], c[3]], [c[1], c[2]]] },
+    carts: { name: 'Cart partners', teams: c => [[c[0], c[1]], [c[2], c[3]]] }
+  };
+  const dieVal = d => (d === 2 ? 0 : Number(d) || 0);
+  function sixesSegment(h) { return Math.floor(h / 6); }
+  function diceCount(r, h) {
+    const seg = sixesSegment(h);
+    let n = 1;
+    for (let k = seg * 6; k <= h; k++) n += Number(r.holes[k].presses || 0); // a Pre$$ counts on its own hole and the rest of the match
+    return n;
+  }
+  function scoreSixesHole(r, h) {
+    const hole = r.holes[h], P = r.players, n = P.length;
+    const ph = playingHandicaps(r), si = Number(r.course.si[h]) || (h + 1);
+    const strokes = ph.map(p => strokesOnHole(p, si));
+    // A blank score counts as par: only birdies and bogeys need entering.
+    const par = Number(r.course.par[h]) || 4;
+    const gross = P.map((_, i) => has(hole.scores[i]) ? Number(hole.scores[i]) : par);
+    const net = gross.map((g, i) => g - strokes[i]);
+    const seg = sixesSegment(h), pairing = PAIRINGS[(r.rules.segments || [])[seg]] || PAIRINGS.drivers;
+    const carts = r.carts || [0, 1, 2, 3];
+    const [A, B] = pairing.teams(carts);
+    // Each hammer doubles the number of dice (a declined hammer doesn't count). Value = sum of the dice, 2s are $0.
+    const hm = hole.hammers.slice(0, r.rules.maxHammers);
+    const counted = Math.max(0, hole.declined ? hm.length - 1 : hm.length);
+    const count = diceCount(r, h) * Math.pow(2, counted), dice = (hole.dice || []).slice(0, count);
+    const rolled = dice.length === count && dice.every(d => d >= 1 && d <= 6);
+    const mult = 1;
+    const base = dice.reduce((a, d) => a + dieVal(d), 0);
+    const out = { sixes: true, seg, pairing: pairing.name, hawkSide: A, otherSide: B, net, strokes, delta: Array(n).fill(0),
+      complete: false, diceCount: count, pressDice: diceCount(r, h), dice, rolled, mult, base, value: base * mult, bet: base };
+    let winner;
+    if (hole.declined && hm.length) { winner = hm[hm.length - 1]; out.conceded = true; }
+    else {
+      if (!P.some((_, i) => has(hole.scores[i])) && !hm.length && !(hole.dice || []).length) return out; // hole not started
+      const best = s => Math.min(...s.map(i => net[i]));
+      out.hawkBest = best(A); out.otherBest = best(B);
+      winner = out.hawkBest < out.otherBest ? 'hawk' : out.hawkBest > out.otherBest ? 'other' : 'push';
+    }
+    out.winner = winner; // known before the roll, so the app can say who's rolling for it
+    if (!rolled && winner !== 'push') return out;
+    out.complete = true;
+    if (winner === 'push' || !out.value) return out;
+    const W = winner === 'hawk' ? A : B, L = winner === 'hawk' ? B : A;
+    W.forEach(i => out.delta[i] = out.value); L.forEach(i => out.delta[i] = -out.value);
+    return out;
+  }
+
+  /* ---------- 9 Point (3 players) ----------
+     9 points a hole by net score: 3-3-3 all tie, 5-2-2 one low, 4-4-1 two tie low, 5-3-1 all different;
+     optional sweep 9-0-0 when the low score beats both others by 2+. Money: each pair settles the point
+     difference x point value. Pre$$ (only the player down the most) raises the point value from that hole on. */
+  function ninePoints(net, sweep) {
+    const [a, b, c] = net, s = net.slice().sort((x, y) => x - y);
+    if (sweep && s[1] - s[0] >= 2) return net.map(x => x === s[0] ? 9 : 0);
+    if (s[0] === s[2]) return [3, 3, 3];
+    if (s[0] === s[1]) return net.map(x => x === s[0] ? 4 : 1);
+    if (s[1] === s[2]) return net.map(x => x === s[0] ? 5 : 2);
+    return net.map(x => x === s[0] ? 5 : x === s[1] ? 3 : 1);
+  }
+  function ninePointValue(r, h) {
+    let n = 0;
+    for (let k = 0; k <= h; k++) n += (r.holes[k].pressBy || []).length;
+    return { presses: n, value: Number(r.rules.pointValue || 1) + n * Number(r.rules.pressAdd || 1) };
+  }
+  function scoreNineHole(r, h) {
+    const hole = r.holes[h], P = r.players, n = P.length;
+    const ph = playingHandicaps(r), si = Number(r.course.si[h]) || (h + 1);
+    const strokes = ph.map(p => strokesOnHole(p, si));
+    const par = Number(r.course.par[h]) || 4;
+    const net = P.map((_, i) => (has(hole.scores[i]) ? Number(hole.scores[i]) : par) - strokes[i]);
+    const pv = ninePointValue(r, h);
+    const out = { nine: true, net, strokes, delta: Array(n).fill(0), complete: false, pointValue: pv.value, presses: pv.presses, bet: pv.value, mult: 1 };
+    out.points = ninePoints(net, r.rules.nineSweep);
+    if (!P.some((_, i) => has(hole.scores[i]))) return out; // hole not started (all pars would be 3-3-3 anyway)
+    out.complete = true;
+    if (r.rules.ninePay === 'avg') out.delta = out.points.map(p => (p - 3) * pv.value);
+    else out.delta = out.points.map(p => (3 * p - 9) * pv.value); // each pair pays the point difference
+    return out;
+  }
+
+  function scoreRound(r) {
+    const n = r.players.length, totals = Array(n).fill(0), holes = [];
+    const sixes = r.game === 'sixes' && n === 4;
+    const nine = r.game === 'nine' && n === 3;
+    for (let h = 0; h < 18; h++) {
+      const res = nine ? scoreNineHole(r, h) : sixes ? scoreSixesHole(r, h) : scoreHole(r, h, hawkFor(r, h, totals.slice()));
+      res.before = totals.slice();
+      holes.push(res);
+      if (res.complete) res.delta.forEach((d, i) => totals[i] += d);
+    }
+    return { holes, totals: totals.map(t => Math.round(t * 100) / 100), settle: settle(totals) };
+  }
+
+  function settle(totals) {
+    const cents = totals.map(t => Math.round(t * 100));
+    const cred = [], debt = [];
+    cents.forEach((c, i) => { if (c > 0) cred.push([i, c]); else if (c < 0) debt.push([i, -c]); });
+    cred.sort((a, b) => b[1] - a[1]); debt.sort((a, b) => b[1] - a[1]);
+    const out = []; let ci = 0, di = 0;
+    while (ci < cred.length && di < debt.length) {
+      const amt = Math.min(cred[ci][1], debt[di][1]);
+      out.push({ from: debt[di][0], to: cred[ci][0], amount: amt / 100 });
+      cred[ci][1] -= amt; debt[di][1] -= amt;
+      if (!cred[ci][1]) ci++; if (!debt[di][1]) di++;
+    }
+    return out;
+  }
+
+  const api = { ninePoints, ninePointValue, teeFor, PAIRINGS, diceCount, dieVal, COURSES, applyCourse, V, resolvePicks, newRound, blankHole, courseHandicap, playingHandicaps, strokesOnHole, orderAt, hawkFor, baseBetFor, scoreHole, scoreRound, settle, DEFAULT_SI, DEFAULT_PAR };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HawkCore = api;
+})(this);

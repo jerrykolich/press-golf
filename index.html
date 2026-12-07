@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#123d2c">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PRE$$">
+<title>PRE$$</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a caddie's scorecard, quick and plain, money in big numbers.
+   IDEA: the pencil scorecard clipped to the cart, with the Hawk's pick on top.
+   PICTURE: the live hole card itself: players, strokes, scores, who wins what.
+   COLOUR and TYPE: fairway green band, white card, flag yellow accent; Barlow Condensed numbers.
+   LAYOUT: one column, thumb reach controls, sticky tab bar at the bottom. */
+:root{color-scheme:light dark;--bg:light-dark(#eef2ee,#0b1712);--card:light-dark(#fff,#13241c);--ink:light-dark(#10201a,#e8f0ea);--mute:light-dark(#5b6b63,#9fb2a8);--line:light-dark(#d9e2dc,#24392e);--green:#123d2c;--flag:#f2c230;--win:light-dark(#0f7a43,#4fd18a);--lose:light-dark(#c0392b,#ff7a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+header{background:var(--green);color:#fff;padding:14px max(4vw,14px) 12px}
+header h1{margin:0;font:700 26px/1.05 'Barlow Condensed',sans-serif}
+header .sub{color:#b9d3c5;font-size:14px}
+.num{font-family:'Barlow Condensed',sans-serif;font-weight:700}
+main{max-width:640px;margin:0 auto;padding:12px max(3vw,10px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp{flex:1}
+h2{font:700 20px/1.1 'Barlow Condensed',sans-serif;margin:0 0 10px}
+.lbl{font-size:13px;color:var(--mute)}
+button,.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+button.on{background:var(--green);color:#fff;border-color:var(--green)}
+button.pri{background:var(--green);color:#fff;border-color:var(--green)}
+button.ham{background:var(--flag);color:#1b1400;border-color:#d6a919;font-size:18px;flex:1}
+button.sq{width:44px;padding:0;font-size:22px}
+input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input.sm{width:64px}
+select.tee{width:120px;padding:0 4px;font-size:15px}
+.holebar{display:flex;align-items:center;gap:8px}
+.holebar .mid{flex:1;text-align:center}
+.holebar .big{font:700 40px/1 'Barlow Condensed',sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{flex:1 1 30%}
+.pl{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pl:first-of-type{border-top:0}
+.pl .nm{font-weight:600}.pl .nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.sc{font:700 30px/1 'Barlow Condensed',sans-serif;width:44px;text-align:center}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--flag);margin-left:3px;vertical-align:middle}
+.tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--flag);color:#1b1400;margin-left:6px}
+.tag.p{background:var(--green);color:#fff}
+.result{font:700 22px/1.2 'Barlow Condensed',sans-serif;text-align:center;padding:12px;border-radius:12px;background:var(--bg)}
+.pos{color:var(--win)}.neg{color:var(--lose)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin-bottom:12px}
+.strip div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-align:center}
+.strip b{display:block;font:700 22px/1 'Barlow Condensed',sans-serif}
+.strip span{font-size:13px;color:var(--mute);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--green);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:6px;z-index:5}
+nav a{flex:1;text-align:center;color:#cfe3d7;text-decoration:none;font:700 18px/44px 'Barlow Condensed',sans-serif;border-radius:10px}
+nav a.on{background:#fff;color:var(--green)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+tfoot td{font-weight:700;font-size:17px}
+.grid18{display:grid;grid-template-columns:auto repeat(9,minmax(0,1fr));gap:4px;align-items:center;font-size:13px}
+.grid18 input{min-height:38px;padding:0 2px;text-align:center;font-size:16px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.f label{display:block}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);max-width:340px}
+dialog::backdrop{background:#0008}
+.die{width:48px;height:48px;padding:0;font:700 26px 'Barlow Condensed',sans-serif;border:2px solid var(--ink);border-radius:10px}
+.die.g{opacity:.55;text-decoration:line-through}
+.hide{display:none!important}
+@media(prefers-reduced-motion:no-preference){.result{transition:background .2s}}
+</style>
+<script src="core.js"></script>
+</head>
+<body>
+<header><div class="row"><div class="sp"><h1>PRE$$</h1><div class="sub" id="sub">Golf bets, tracked not paid</div></div><div class="sub" id="sync"></div></div></header>
+<main>
+  <section id="v-play"></section>
+  <section id="v-card" class="hide"></section>
+  <section id="v-setup" class="hide"></section>
+</main>
+<nav><a href="#play" data-v="play">Hole</a><a href="#card" data-v="card">Tally</a><a href="#setup" data-v="setup">Setup</a></nav>
+<dialog id="dlg"><p id="dlgMsg"></p><div class="row"><button id="dlgNo" class="sp">Cancel</button><button id="dlgYes" class="pri sp">Yes</button></div></dialog>
+<script>
+{
+const C = window.HawkCore;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PTS = () => !!(R && R.pointsOnly);
+const money = v => PTS() ? (v < 0 ? '−' : '') + Math.abs(v).toFixed(Math.abs(v) % 1 ? 2 : 0) + ' pts' : (v < 0 ? '−$' : '$') + Math.abs(v).toFixed(Math.abs(v) % 1 ? 2 : 0);
+const sgn = v => v > 0 ? '+' + money(v) : v < 0 ? money(v) : money(0);
+const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+const KEY = 'hawk-round-v2';
+let R, cur = 0, db = null, saveT = null, applyingRemote = false;
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === C.V) { R = s; return; } } catch (e) {}
+  R = C.newRound();
+}
+function save() {
+  R.updatedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {}
+  if (db && !applyingRemote) { clearTimeout(saveT); saveT = setTimeout(pushRemote, 700); }
+  render();
+}
+function firstOpen() { const S = C.scoreRound(R); const h = S.holes.findIndex(x => !x.complete); return h < 0 ? 17 : h; }
+
+function ask(msg, yes) {
+  const d = $('#dlg'); $('#dlgMsg').textContent = msg;
+  $('#dlgYes').onclick = () => { d.close(); yes(); }; $('#dlgNo').onclick = () => d.close();
+  d.showModal();
+}
+
+function strip(S) {
+  return '<div class="strip">' + R.players.map((p, i) => `<div><span>${esc(p.name)}</span><b class="${cls(S.totals[i])}">${sgn(S.totals[i])}</b></div>`).join('') + '</div>';
+}
+
+let flip = null; // re-flip in progress: array of player indexes tapped so far
+function renderPlay() {
+  const S = C.scoreRound(R), H = S.holes[cur], hole = R.holes[cur], P = R.players;
+  const par = Number(R.course.par[cur]) || 4, si = R.course.si[cur];
+  const hawk = H.origHawk, bet = C.baseBetFor(R, cur), custom = hole.bet != null && hole.bet !== '';
+  const hm = hole.hammers.length, last = hole.hammers[hm - 1];
+  const SX = !!H.sixes, NN = !!H.nine;
+  const segSum = i => S.holes.slice((H.seg || 0) * 6, (H.seg || 0) * 6 + 6).reduce((a, x) => a + (x.complete ? x.delta[i] : 0), 0);
+  const sideName = s => SX ? names(s === 'hawk' ? H.hawkSide : H.otherSide) : (s === 'hawk' ? 'Hawk team' : 'Other team');
+  const names = a => a.map(i => esc(P[i].name)).join(' & ');
+  const late = cur >= 18 - (Number(R.rules.loserHawkHoles) || 0);
+  let res;
+  const dn = H.diceCount > 1 ? H.diceCount + ' dice' : 'the die';
+  const before = H.before || [];
+  const low = NN ? Math.min(...before) : 0, pressers = NN && low < 0 ? P.map((_, i) => i).filter(i => before[i] === low) : [];
+  if (NN) res = H.complete ? P.map((p, i) => `${esc(p.name)} ${H.points[i]} pts <span class="${cls(H.delta[i])}">${sgn(H.delta[i])}</span>`).join(' · ') : 'Tap + or − for anyone who wasn\'t par';
+  else if (SX && !H.rolled && H.winner && H.winner !== 'push') res = `${names(H.winner === 'hawk' ? H.hawkSide : H.otherSide)} win${H.conceded ? ' (hammer declined)' : ''}. Roll ${dn} to see what they win`;
+  else if (SX && H.winner === 'push') res = 'Push. No roll, nobody pays';
+  else if (SX && !H.rolled) res = `${names(H.hawkSide)} vs ${names(H.otherSide)}. Playing for ${dn}`;
+  else if (SX && H.complete && !H.value && H.winner !== 'push') res = 'Goucher. Nobody pays';
+  else if (!H.hawkSide) res = `${esc(P[H.hawk].name)} is the Hawk. ${H.dumps ? 'Take a player or go alone.' : 'Pick a partner or go alone.'}`;
+  else if (H.complete) {
+    if (H.winner === 'push') res = 'Push. Nobody pays';
+    else { const w = H.winner === 'hawk' ? H.hawkSide : H.otherSide; res = `${names(w)} ${w.length > 1 ? 'win' : 'wins'} <span class="pos">${money(H.delta[w[0]])}</span>${w.length > 1 ? ' each' : ''}${SX ? ` <span class="lbl">(rolled ${H.dice.join('+')})</span>` : ''}${H.conceded ? ' (hammer declined)' : ''}`; }
+  } else res = `Hole worth ${money(H.value)} · ${names(H.hawkSide)} vs ${names(H.otherSide)}`;
+  const o = C.orderAt(R, cur);
+  const hawkLbl = SX || NN ? '' : esc(P[H.hawk].name) + (H.dumps ? ` <span class="lbl">(${H.dumps} dump${H.dumps > 1 ? 's' : ''}, ×${R.rules.dumpMult ** H.dumps})</span>` : '');
+  $('#v-play').innerHTML = strip(S) + `
+  <div class="card">
+    <div class="holebar"><button class="sq" id="prev" aria-label="Previous hole">‹</button>
+      <div class="mid"><div class="big">Hole ${cur + 1}</div><div class="lbl">Par ${par} · Hcp ${esc(si)}${R.rules.scoring !== 'gross' ? ' · dots = strokes' : ''}</div></div>
+      <button class="sq" id="next" aria-label="Next hole">›</button></div>
+  </div>
+  <div class="card">
+    ${NN ? `<div class="row"><div class="sp"><div class="lbl">Each point is worth</div><div class="num" style="font-size:30px">${money(H.pointValue)}${H.presses ? ` <span class="lbl">(${H.presses} Pre$$${H.presses > 1 ? 'es' : ''})</span>` : ''}</div></div>${(hole.undo || []).length ? '<button id="undoStep">Undo</button>' : ''}</div>
+      <div class="note">Only the player down the most can Pre$$. Each Pre$$ adds ${money(Number(R.rules.pressAdd || 1))} a point from this hole on.</div>
+      <div class="chips" style="margin-top:8px">${pressers.length ? pressers.map(i => `<button data-np="${i}">${esc(P[i].name)} Pre$$es</button>`).join('') : '<span class="lbl">Nobody is down yet.</span>'}</div>
+      ${(hole.pressBy || []).length ? `<div class="note">Pre$$ on this hole: ${hole.pressBy.map(i => esc(P[i].name)).join(', ')}</div>` : ''}`
+    : SX ? `<div class="row"><div class="sp"><div class="lbl">Hole worth${H.diceCount > 1 ? ' (' + H.diceCount + ' dice)' : ''}</div><div class="num" style="font-size:30px">${H.rolled ? money(H.base) : H.dice.some(Boolean) ? money(H.base) + ' <span class="lbl">so far</span>' : '?'}${H.rolled && H.mult > 1 ? ` <span class="lbl">× ${H.mult} = ${money(H.value)}</span>` : ''}</div></div>
+      ${Array.from({ length: H.diceCount }, (_, k) => { const d = (hole.dice || [])[k]; return `<button class="die${d === 2 ? ' g' : ''}" data-die="${k}" aria-label="Die ${k + 1}">${d || '?'}</button>`; }).join('')}</div>
+      <div class="row" style="margin-top:8px"><button class="pri sp" id="roll1" ${H.rolled ? 'disabled' : ''}>Roll ${H.rolled ? 'done' : 'die ' + ((hole.dice || []).filter(Boolean).length + 1) + ' of ' + H.diceCount}</button>${(hole.undo || []).length ? '<button id="undoStep">Undo</button>' : ''}${H.diceCount > 1 && !H.rolled ? `<button class="sp" id="roll">${H.dice.some(Boolean) ? 'Roll the rest' : 'Roll all'}</button>` : ''}</div>
+      <div class="note">Roll after any hammer, since a hammer doubles the dice. Tap a die to set it by hand. A 2 is the goucher: $0.</div>
+      <div class="row" style="margin-top:8px"><div class="sp"><b>Pre$$</b> <span class="lbl">adds a die to this hole and the rest of the match</span></div>${hole.presses ? `<span class="num" style="font-size:22px">×${hole.presses}</span><button class="sq" id="pressDn" aria-label="Undo Pre$$">−</button>` : ''}<button id="pressUp">Pre$$</button></div>`
+    : `    <div class="row"><div class="sp"><div class="lbl">Bet this hole${custom ? ' (raised)' : ''}</div><div class="num" style="font-size:30px">${money(bet)}${H.mult > 1 ? ` <span class="lbl">× ${H.mult} = ${money(bet * H.mult)}</span>` : ''}</div></div>
+      <button class="sq" id="betDn" aria-label="Lower bet">−</button><button class="sq" id="betUp" aria-label="Raise bet">+</button></div>`}
+    ${NN ? '' : hole.declined ? `<div class="row" style="margin-top:8px"><div class="sp"><b>${sideName(last === 'hawk' ? 'other' : 'hawk')} declined the hammer</b> and conceded.</div><button id="unham">Undo</button></div>`
+      : `<div class="row" style="margin-top:8px">${!hm ? `<button class="ham" data-hm="hawk">${SX ? sideName('hawk') + ' hammer' : 'Hawk team hammers'}</button><button class="ham" data-hm="other">${SX ? sideName('other') + ' hammer' : 'Others hammer'}</button>`
+        : `${hm < R.rules.maxHammers ? `<button class="ham" data-hm="${last === 'hawk' ? 'other' : 'hawk'}">${sideName(last === 'hawk' ? 'other' : 'hawk')} hammers back</button>` : ''}<button id="decl">Declined</button><button id="unham">Undo</button>`}</div>
+      ${hm ? `<div class="note">${sideName(last)} hammered ${SX ? `(${H.diceCount} dice)` : `(×${2 ** hm})`}. If the other side declines, they concede the hole at ${SX ? (H.pressDice * 2 ** (hm - 1) > 1 ? H.pressDice * 2 ** (hm - 1) + ' dice' : '1 die') : '×' + 2 ** (hm - 1)}.</div>` : ''}`}
+  </div>
+${NN ? '' : SX ? `  <div class="card">
+    <h2>Match ${H.seg + 1} of 3 · holes ${H.seg * 6 + 1}–${H.seg * 6 + 6}</h2>
+    <div class="lbl">${esc(H.pairing)}</div>
+    <div class="row" style="margin-top:6px"><b class="sp">${names(H.hawkSide)}</b><span class="num ${cls(segSum(H.hawkSide[0]))}" style="font-size:22px">${sgn(segSum(H.hawkSide[0]))}</span></div>
+    <div class="row"><b class="sp">${names(H.otherSide)}</b><span class="num ${cls(segSum(H.otherSide[0]))}" style="font-size:22px">${sgn(segSum(H.otherSide[0]))}</span></div>
+  </div>
+` : `  <div class="card">
+    <div class="row"><h2 class="sp">Hawk: ${hawkLbl}</h2><select id="hawkSel" style="width:auto" aria-label="Change Hawk"><option value="">Auto</option>${P.map((p, i) => `<option value="${i}" ${hole.hawk === i ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+    ${late && hole.hawk == null ? '<div class="note" style="margin:-4px 0 8px">Last holes: whoever is losing the most is the Hawk.</div>' : ''}
+    ${H.dumps ? `<div class="note" style="margin:-4px 0 8px">Dumped: ${H.dumped.map(i => esc(P[i].name)).join(', ')}</div>` : ''}
+    ${!H.hawkSide ? `<div class="chips">${P.map((p, i) => i === H.hawk || H.dumped.includes(i) ? '' : `<button data-pt="${i}">${esc(p.name)}</button>`).join('')}<button data-pt="alone">Alone</button></div>`
+      : H.alone ? `<div class="row"><b class="sp">${esc(P[H.hawk].name)} is going alone</b></div>`
+      : `<div class="row"><b class="sp">${esc(P[H.hawk].name)} took ${esc(P[H.partner].name)}</b></div><button id="dump" style="width:100%;margin-top:8px">${esc(P[H.partner].name)} dumps the Hawk (×${R.rules.dumpMult})</button>`}
+    ${hole.picks.length ? '<button id="unpick" style="margin-top:8px">Undo last pick</button>' : ''}
+    <div class="note">Tee order${R.orders.length > 1 ? ' since hole ' + (o.from + 1) : ''}: ${o.order.map(i => esc(P[i].name)).join(', ')}</div>
+    ${flip ? `<div class="note"><b>Re-flip:</b> tap players in the new tee order (${flip.length} of ${P.length}).</div><div class="chips">${P.map((p, i) => `<button data-fl="${i}" ${flip.includes(i) ? 'disabled' : ''}>${flip.includes(i) ? flip.indexOf(i) + 1 + '. ' : ''}${esc(p.name)}</button>`).join('')}<button id="flipX">Cancel</button></div>`
+      : `<button id="flip" style="margin-top:8px">Re-flip tee order from this hole</button>${o.from === cur && cur > 0 ? ' <button id="unflip">Undo re-flip</button>' : ''}`}
+  </div>
+`}
+  <div class="card">
+    ${P.map((p, i) => { const sc = hole.scores[i]; const hs = sc !== undefined && sc !== '' && sc !== null;
+      const tag = NN ? (H.complete ? `<span class="tag p">${H.points[i]} pts</span>` : '') : SX ? '' : H.hawkSide ? (H.hawkSide.includes(i) ? (i === H.hawk ? '<span class="tag">Hawk</span>' : '<span class="tag p">Partner</span>') : '') : (i === hawk ? '<span class="tag">Hawk</span>' : '');
+      return `<div class="pl"><div class="nm">${esc(p.name)}${tag}${'<span class="dot"></span>'.repeat(Math.max(0, H.strokes[i]))}<small>${H.strokes[i] ? 'Net ' + H.net[i] : '&nbsp;'}</small></div>
+      <button class="sq" data-dn="${i}" aria-label="${esc(p.name)} minus">−</button><div class="sc" ${hs ? '' : 'style="opacity:.4"'}>${hs ? esc(sc) : par}</div><button class="sq" data-up="${i}" aria-label="${esc(p.name)} plus">+</button></div>`; }).join('')}
+  </div>
+  <div class="result" id="res">${res}</div>
+  <button id="resetHole" style="width:100%;margin-top:12px">Reset hole ${cur + 1}</button>`;
+  const on = (sel, fn) => { const e = $(sel); if (e) e.onclick = fn; };
+  on('#resetHole', () => ask(`Clear everything on hole ${cur + 1}? Other holes stay as they are.`, () => { R.holes[cur] = C.blankHole(); save(); }));
+  on('#prev', () => { cur = (cur + 17) % 18; flip = null; render(); });
+  on('#next', () => { cur = (cur + 1) % 18; flip = null; render(); });
+  on('#betUp', () => { hole.bet = bet + 1; save(); });
+  on('#betDn', () => { hole.bet = Math.max(0, bet - 1); if (hole.bet === Number(R.baseBet)) hole.bet = null; save(); });
+  // Step-by-step undo for rolls, hammers, declines and Pre$$es on this hole.
+  const snap = () => { hole.undo = (hole.undo || []).concat([JSON.stringify({ dice: hole.dice || [], hammers: hole.hammers, declined: hole.declined, presses: hole.presses || 0, pressBy: hole.pressBy || [] })]).slice(-40); };
+  const undoStep = () => { const u = hole.undo || []; if (!u.length) { if (hole.declined) hole.declined = false; else hole.hammers.pop(); return save(); } Object.assign(hole, JSON.parse(u.pop())); hole.undo = u; save(); };
+  document.querySelectorAll('[data-hm]').forEach(b => b.onclick = () => { snap(); hole.hammers.push(b.dataset.hm); save(); });
+  on('#decl', () => { snap(); hole.declined = true; save(); });
+  on('#unham', undoStep);
+  on('#undoStep', undoStep);
+  on('#dump', () => { hole.picks.push('dump'); save(); });
+  on('#unpick', () => { hole.picks.pop(); save(); });
+  document.querySelectorAll('[data-die]').forEach(b => b.onclick = () => { snap(); const k = +b.dataset.die; hole.dice = (hole.dice || []).slice(); hole.dice[k] = ((hole.dice[k] || 0) % 6) + 1; for (let j = 0; j < k; j++) if (!hole.dice[j]) hole.dice[j] = 1; save(); });
+  const tumble = (ks, done) => {
+    const els = ks.map(k => document.querySelector(`[data-die="${k}"]`)).filter(Boolean);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
+    document.querySelectorAll('#roll1,#roll').forEach(b => b.disabled = true);
+    let n = 0; const t = setInterval(() => { els.forEach(e => { e.textContent = 1 + Math.floor(Math.random() * 6); }); if (++n >= 10) { clearInterval(t); done(); } }, 70);
+  };
+  on('#roll1', () => { snap(); hole.dice = (hole.dice || []).slice(0, H.diceCount); let k = 0; while (k < H.diceCount && hole.dice[k]) k++; if (k >= H.diceCount) return; tumble([k], () => { hole.dice[k] = 1 + Math.floor(Math.random() * 6); save(); }); });
+  on('#roll', () => { snap(); const d0 = (hole.dice || []).slice(0, H.diceCount), full = d0.length === H.diceCount && d0.every(Boolean); const ks = Array.from({ length: H.diceCount }, (_, k) => k).filter(k => full || !d0[k]); tumble(ks, () => { const d = (hole.dice || []).slice(0, H.diceCount), full = d.length === H.diceCount && d.every(Boolean); hole.dice = Array.from({ length: H.diceCount }, (_, k) => !full && d0[k] ? d0[k] : 1 + Math.floor(Math.random() * 6)); save(); }); });
+  document.querySelectorAll('[data-np]').forEach(b => b.onclick = () => { snap(); hole.pressBy = (hole.pressBy || []).concat([+b.dataset.np]); save(); });
+  on('#pressUp', () => { snap(); hole.presses = (hole.presses || 0) + 1; save(); });
+  on('#pressDn', () => { snap(); hole.presses = Math.max(0, (hole.presses || 0) - 1); save(); });
+  if ($('#hawkSel')) $('#hawkSel').value = hole.hawk == null ? '' : String(hole.hawk);
+  if ($('#hawkSel')) $('#hawkSel').onchange = e => { const v = e.target.value; hole.hawk = v === '' ? null : +v; hole.picks = []; save(); };
+  document.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { const v = b.dataset.pt; hole.picks.push(v === 'alone' ? v : +v); save(); });
+  on('#flip', () => { flip = []; render(); });
+  on('#flipX', () => { flip = null; render(); });
+  on('#unflip', () => { R.orders = R.orders.filter(x => x.from !== cur); save(); });
+  document.querySelectorAll('[data-fl]').forEach(b => b.onclick = () => {
+    flip.push(+b.dataset.fl);
+    if (flip.length === P.length) { R.orders = R.orders.filter(x => x.from !== cur).concat([{ from: cur, order: flip }]); flip = null; save(); } else render();
+  });
+  document.querySelectorAll('[data-up],[data-dn]').forEach(b => b.onclick = () => {
+    const i = +(b.dataset.up ?? b.dataset.dn), s = hole.scores[i];
+    const hs = s !== undefined && s !== '' && s !== null;
+    const v = Math.max(1, (hs ? +s : par) + (b.dataset.up != null ? 1 : -1)); hole.scores[i] = v === par ? null : v; save();
+  });
+}
+
+function summaryText(S) {
+  const P = R.players, lines = [`PRE$$ ${R.game === 'sixes' ? '6/6/6' : R.game === 'nine' ? '9 Point' : 'Hawk'} ${R.course.name ? '· ' + R.course.name + ' ' : ''}· ${new Date(R.updatedAt).toLocaleDateString()}`];
+  P.forEach((p, i) => lines.push(`${p.name}: ${sgn(S.totals[i])}`));
+  if (S.settle.length && !PTS()) { lines.push('', 'Settle up:'); S.settle.forEach(t => lines.push(`${P[t.from].name} pays ${P[t.to].name} ${money(t.amount)}`)); }
+  return R.game === 'wolf' ? lines.join('\n').replace(/Hawk/g, 'Wolf') : lines.join('\n');
+}
+
+function renderCard() {
+  const S = C.scoreRound(R), P = R.players;
+  const done = S.holes.filter(h => h.complete).length;
+  $('#v-card').innerHTML = strip(S) + `
+  <div class="card"><h2>${PTS() ? 'Standings' : 'Settle up'}</h2>
+    ${PTS() ? P.map((p, i) => [p, S.totals[i]]).sort((a, b) => b[1] - a[1]).map(([p, t], k) => `<div class="row" style="padding:6px 0"><div class="sp"><b>${k + 1}. ${esc(p.name)}</b></div><div class="num ${cls(t)}" style="font-size:24px">${sgn(t)}</div></div>`).join('')
+      : S.settle.length ? S.settle.map(t => `<div class="row" style="padding:6px 0"><div class="sp"><b>${esc(P[t.from].name)}</b> pays <b>${esc(P[t.to].name)}</b></div><div class="num" style="font-size:24px">${money(t.amount)}</div></div>`).join('') : '<p class="lbl">All square so far.</p>'}
+    <div class="row" style="margin-top:8px"><button class="pri sp" id="copy">Copy summary for the group text</button></div>
+    <p class="note">${done} of 18 holes scored. ${PTS() ? 'Points only: no money is shown anywhere.' : 'This app only keeps track. Pay each other however your group does.'}</p></div>
+  <div class="card"><h2>Hole by hole</h2><div class="scroll"><table>
+    <thead><tr><th>Hole</th><th>${R.game === 'sixes' ? 'Dice' : R.game === 'nine' ? 'Points' : 'Hawk'}</th><th>${R.game === 'sixes' ? 'Worth' : R.game === 'nine' ? 'Value' : 'Bet'}</th>${P.map(p => `<th>${esc(p.name.slice(0, 5))}</th>`).join('')}</tr></thead>
+    <tbody>${S.holes.map((h, k) => { const hole = R.holes[k];
+      if (h.nine) return `<tr data-h="${k}" style="cursor:pointer"><td>${k + 1}</td><td style="text-align:left">${h.complete ? h.points.join('-') : ''}</td><td>${money(h.pointValue)}/pt</td>${P.map((_, i) => `<td class="${cls(h.delta[i])}">${h.complete ? (h.delta[i] ? sgn(h.delta[i]) : '·') : ''}</td>`).join('')}</tr>`;
+      if (h.sixes) return `<tr data-h="${k}" style="cursor:pointer"><td>${k + 1}</td><td style="text-align:left">${h.rolled ? h.dice.join('+') : ''}</td><td>${h.rolled ? money(h.value) + (h.mult > 1 ? ' (×' + h.mult + ')' : '') : ''}</td>${P.map((_, i) => `<td class="${cls(h.delta[i])}">${h.complete ? (h.delta[i] ? sgn(h.delta[i]) : '·') : ''}</td>`).join('')}</tr>`;
+      const how = !h.hawkSide ? '' : (h.alone ? ' alone' : '+' + P[h.partner].name.slice(0, 5)) + (h.dumps ? ` (${h.dumps} dump${h.dumps > 1 ? 's' : ''})` : '');
+      return `<tr data-h="${k}" style="cursor:pointer"><td>${k + 1}</td><td style="text-align:left">${esc(P[h.hawk].name.slice(0, 5) + how)}</td><td>${money(h.bet)}${h.mult > 1 ? '×' + h.mult : ''}</td>${P.map((_, i) => `<td class="${cls(h.delta[i])}">${h.complete ? (h.delta[i] ? sgn(h.delta[i]) : '·') : ''}</td>`).join('')}</tr>`; }).join('')}</tbody>
+    <tfoot><tr><td colspan="3">Total</td>${P.map((_, i) => `<td class="${cls(S.totals[i])}">${sgn(S.totals[i])}</td>`).join('')}</tr></tfoot>
+  </table></div><p class="note">Tap a hole to open it.</p></div>`;
+  $('#copy').onclick = async () => { const b = $('#copy'); try { await navigator.clipboard.writeText(summaryText(S)); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy blocked here. Screenshot this instead.'; } };
+  document.querySelectorAll('tr[data-h]').forEach(t => t.onclick = () => { cur = +t.dataset.h; location.hash = 'play'; });
+}
+
+function renderSetup() {
+  const P = R.players, r = R.rules, c = R.course;
+  const ph = C.playingHandicaps(R);
+  const opt = (v, cur, label) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${label}</option>`;
+  const g18 = (k, lbl) => [0, 9].map(o => `<div class="lbl">${lbl} ${o ? 'back' : 'front'}</div>` + c[k].slice(o, o + 9).map((v, i) => `<input inputmode="numeric" data-g="${k}" data-i="${o + i}" value="${esc(v)}" aria-label="${lbl} hole ${o + i + 1}">`).join('')).join('');
+  const cp = C.COURSES.find(x => x.id === c.preset);
+  const SX = R.game === 'sixes';
+  const seats = ['Cart 1 driver', 'Cart 1 passenger', 'Cart 2 driver', 'Cart 2 passenger'];
+  const carts = R.carts || [0, 1, 2, 3];
+  $('#v-setup').innerHTML = `
+  <div class="card"><h2>Game</h2>
+    <select id="game">${opt('hawk', R.game || 'hawk', 'Hawk')}${opt('wolf', R.game, 'Wolf')}${opt('sixes', R.game, '6/6/6 dice (4 players)')}${opt('nine', R.game, '9 Point (3 players)')}</select>
+    <label style="display:block;margin-top:10px"><span class="lbl">Play for</span><select id="ptsMode">${opt('money', R.pointsOnly ? 'points' : 'money', 'Money ($)')}${opt('points', R.pointsOnly ? 'points' : 'money', 'Points only (no $)')}</select></label>
+    ${R.game === 'nine' ? `<div class="f" style="margin-top:10px">
+      <label><span class="lbl">Point value ($)</span><input id="ptv" inputmode="decimal" value="${esc(r.pointValue ?? 1)}"></label>
+      <label><span class="lbl">Each Pre$$ adds per point ($)</span><input id="pra" inputmode="decimal" value="${esc(r.pressAdd ?? 1)}"></label>
+      <label><span class="lbl">Low score by 2+ takes all 9</span><select id="sweep">${opt('no', r.nineSweep ? 'yes' : 'no', 'Off')}${opt('yes', r.nineSweep ? 'yes' : 'no', 'On')}</select></label>
+      <label><span class="lbl">Settle</span><select id="npay">${opt('pairs', r.ninePay || 'pairs', 'Point difference, each pair')}${opt('avg', r.ninePay, 'Points over or under 3')}</select></label></div>
+      <p class="note">Points: 5-3-1 all different, 5-2-2 one low, 4-4-1 two tie low, 3-3-3 all tie. ${(r.ninePay || 'pairs') === 'pairs' ? 'Each pair settles the point difference, so a 5-2-2 hole at $1 is +$6, −$3, −$3.' : 'Each player wins or loses his points minus 3, so a 5-2-2 hole at $1 is +$2, −$1, −$1.'}</p>` : ''}
+    ${SX ? `<div class="f" style="margin-top:10px">${[0, 1, 2].map(k => `<label><span class="lbl">Holes ${k * 6 + 1}–${k * 6 + 6}</span><select data-segm="${k}">${Object.entries(C.PAIRINGS).map(([id, x]) => opt(id, r.segments[k], x.name)).join('')}</select></label>`).join('')}</div>
+      <p class="note">Each hole is worth a dice roll in dollars, and a 2 (the goucher) is worth $0. Each Pre$$ adds a die to that hole and the rest of its 6-hole match. A hammer doubles the dice on that hole only; a declined hammer concedes the hole at the dice before it. Each winner collects the hole value from one loser.</p>` : ''}
+  </div>
+  <div class="card"><h2>Players</h2>${SX && P.length === 4 ? '<p class="note" style="margin-top:-6px">Type each name in his cart seat.</p>' : ''}
+    ${P.map((p, i) => `${SX && P.length === 4 ? `<div class="lbl">${seats[i]}</div>` : ''}<div class="row" style="margin-bottom:8px"><input class="sp" ${cp ? 'style="flex:1 1 100%"' : ''} data-pn="${i}" value="${esc(p.name)}" aria-label="Player ${i + 1} name">
+      <input class="sm" data-ph="${i}" inputmode="decimal" value="${esc(p.hi)}" aria-label="${esc(p.name)} handicap index">${cp ? `<select class="tee" data-pt2="${i}" aria-label="${esc(p.name)} tees"><option value="">${esc(c.tee || '')}</option>${cp.tees.filter(t => t[0] !== c.tee).map(t => opt(esc(t[0]), p.tee || '', esc(t[0]))).join('')}</select>` : ''}<span class="lbl" style="width:52px">gets ${ph[i]}</span>
+      ${P.length > 3 && R.game !== 'sixes' && R.game !== 'nine' ? `<button class="sq" data-rm="${i}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</div>`).join('')}
+    ${P.length < 6 && R.game !== 'sixes' && R.game !== 'nine' ? '<button id="addP">Add player</button>' : ''}
+    <p class="note">Type each guy's current GHIN Handicap Index. Pick a tee next to a player only if he plays different tees than the group. Set the tee flip on hole 1 with Re-flip. "Gets" is strokes for this round after slope and your scoring rule.</p></div>
+  <div class="card ${SX || R.game === 'nine' ? 'hide' : ''}"><h2>Money</h2><div class="f">
+    <label><span class="lbl">Base bet per hole ($)</span><input id="base" inputmode="decimal" value="${esc(R.baseBet)}"></label>
+    <label><span class="lbl">Payout</span><select id="pay">${opt('pot', r.payout, 'Fixed hole value')}${opt('split', r.payout, 'Losers pay bet, split')}${opt('each', r.payout, 'Each loser pays each winner')}</select></label>
+    <label><span class="lbl">Losing most is Hawk on last</span><select id="late">${[0, 1, 2, 3, 4].map(k => opt(k, r.loserHawkHoles, k ? k + ' hole' + (k > 1 ? 's' : '') : 'Off')).join('')}</select></label>
+    <label><span class="lbl">Lone Hawk multiplier</span><input id="lone" inputmode="decimal" value="${esc(r.loneMult)}"></label>
+    <label><span class="lbl">Dump multiplier</span><input id="dumpm" inputmode="decimal" value="${esc(r.dumpMult)}"></label>
+    </div><p class="note">${r.payout === 'pot' ? 'In 2 on 2, each player wins or loses the bet. A lone Hawk wins or loses the bet from each opponent. In 2 on 3, the 3 each win or lose the bet and the pair splits that total (1.5x each).' : r.payout === 'split' ? 'Each loser pays the bet, and the winners split it.' : 'Every loser pays every winner the bet.'} Each hammer doubles. Declining a hammer concedes the hole.</p></div>
+  <div class="card"><h2>Course and scoring</h2><div class="f">
+    <label><span class="lbl">Course</span><select id="preset"><option value="">Other (type it in)</option>${C.COURSES.map(x => opt(x.id, c.preset || '', esc(x.name))).join('')}</select></label>
+    ${c.preset ? `<label><span class="lbl">Tees</span><select id="tee">${C.COURSES.find(x => x.id === c.preset).tees.map(t => opt(esc(t[0]), c.tee, esc(t[0]) + ' · ' + t[1] + '/' + t[2])).join('')}</select></label>`
+      : `<label><span class="lbl">Course name</span><input id="cname" value="${esc(c.name)}" placeholder="Course name"></label>`}
+    <label><span class="lbl">Slope</span><input id="slope" inputmode="numeric" value="${esc(c.slope)}"></label>
+    <label><span class="lbl">Course rating</span><input id="rating" inputmode="decimal" value="${esc(c.rating)}"></label>
+    <label><span class="lbl">Scoring</span><select id="scoring">${opt('low', r.scoring, 'Net, off low man')}${opt('full', r.scoring, 'Net, full handicap')}${opt('gross', r.scoring, 'Gross')}</select></label>
+    <label><span class="lbl">Handicap allowance %</span><input id="allow" inputmode="numeric" value="${esc(r.allowance)}"></label>
+    </div><p class="note">Hole pars and handicaps (from the scorecard):</p>
+    <div class="grid18">${g18('par', 'Par')}${g18('si', 'Hcp')}</div></div>
+  <div class="card"><button id="newR" class="sp" style="width:100%">Start a new round (same players)</button>
+    <button id="wipe" style="width:100%;margin-top:8px;color:var(--lose)">Clear round and players</button>
+    <p class="note">Clearing keeps the course, game and rule settings.</p></div>`;
+  const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+  const bind = (id, fn) => $(id).onchange = e => { fn(e.target.value); save(); };
+  document.querySelectorAll('[data-pn]').forEach(e => e.onchange = () => { P[+e.dataset.pn].name = e.value.trim() || 'Player'; save(); });
+  document.querySelectorAll('[data-pt2]').forEach(e => e.onchange = () => { P[+e.dataset.pt2].tee = e.value || null; save(); });
+  document.querySelectorAll('[data-ph]').forEach(e => e.onchange = () => { P[+e.dataset.ph].hi = num(e.value, 0); save(); });
+  document.querySelectorAll('[data-rm]').forEach(e => e.onclick = () => ask(`Remove ${P[+e.dataset.rm].name}? Scores on this round are cleared.`, () => { P.splice(+e.dataset.rm, 1); R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }]; save(); }));
+  if ($('#addP')) $('#addP').onclick = () => ask('Add a player? Scores on this round are cleared.', () => { P.push({ name: 'Player ' + (P.length + 1), hi: 10 }); R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }]; save(); });
+  if ($('#ptv')) { bind('#ptv', v => r.pointValue = num(v, 1)); bind('#pra', v => r.pressAdd = num(v, 1)); bind('#sweep', v => r.nineSweep = v === 'yes'); bind('#npay', v => r.ninePay = v); }
+  bind('#ptsMode', v => R.pointsOnly = v === 'points');
+  bind('#game', v => { R.game = v;
+    const need = v === 'nine' ? 3 : v === 'sixes' ? 4 : 0;
+    if (need && P.length !== need) { // fixed-size games: trim or pad the player list, clear holes
+      while (P.length > need) P.pop();
+      while (P.length < need) P.push({ name: 'Player ' + (P.length + 1), hi: 10 });
+      R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }];
+    } R.rules.segments = R.rules.segments || ['drivers', 'cross', 'carts']; R.carts = [0, 1, 2, 3]; });
+  document.querySelectorAll('[data-segm]').forEach(e => e.onchange = () => { r.segments[+e.dataset.segm] = e.value; save(); });
+  bind('#base', v => R.baseBet = num(v, R.baseBet)); 
+  bind('#lone', v => r.loneMult = num(v, 1)); bind('#dumpm', v => r.dumpMult = num(v, 2)); bind('#pay', v => r.payout = v); bind('#late', v => r.loserHawkHoles = +v);
+  if ($('#cname')) bind('#cname', v => c.name = v);
+  bind('#preset', v => { C.applyCourse(R, v); if (!v) c.name = ''; });
+  if ($('#tee')) bind('#tee', v => C.applyCourse(R, c.preset, v)); bind('#slope', v => c.slope = num(v, 113)); bind('#rating', v => c.rating = num(v, 72));
+  bind('#scoring', v => r.scoring = v); bind('#allow', v => r.allowance = num(v, 100));
+  document.querySelectorAll('[data-g]').forEach(e => e.onchange = () => { c[e.dataset.g][+e.dataset.i] = num(e.value, c[e.dataset.g][+e.dataset.i]); save(); });
+  $('#wipe').onclick = () => ask('Clear every score and every player? This can\'t be undone.', () => { const n = C.newRound(); n.course = c; n.rules = r; n.game = R.game; n.baseBet = R.baseBet; R = n; cur = 0; save(); });
+  $('#newR').onclick = () => ask('Clear all scores and start a new round?', () => { const n = C.newRound(P); n.course = c; n.rules = r; n.orders = [{ from: 0, order: C.orderAt(R, 0).order }]; n.baseBet = R.baseBet; R = n; cur = 0; save(); location.hash = 'play'; });
+}
+
+// Wolf is Hawk with a different name: swap the word everywhere on screen except the game picker.
+function noDollars() {
+  if (!PTS()) return;
+  for (const root of [document.querySelector('main'), $('#sub')]) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n; while ((n = w.nextNode())) if (n.nodeValue.includes('$') && !n.parentElement.closest('#ptsMode'))
+      n.nodeValue = n.nodeValue.replace(/\(\$\)/g, '(pts)').replace(/(^|[^E$])\$(\d+(?:\.\d+)?)/g, '$1$2 pts').replace(/Money \(\$\)/g, 'Money');
+  }
+}
+function wolfify() {
+  if (R.game !== 'wolf') return;
+  for (const root of [document.querySelector('main'), $('#sub')]) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n; while ((n = w.nextNode())) if (n.nodeValue.includes('Hawk') && !n.parentElement.closest('#game')) n.nodeValue = n.nodeValue.replace(/Hawk/g, 'Wolf');
+  }
+}
+function render() {
+  const v = ['play', 'card', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'play';
+  document.querySelectorAll('main>section').forEach(s => s.classList.toggle('hide', s.id !== 'v-' + v));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  $('#sub').textContent = (R.game === 'sixes' ? '6/6/6 dice' : R.game === 'nine' ? '9 Point' : 'Hawk') + ' · ' + (R.course.name ? R.course.name + ' · ' : '') + R.players.length + ' players' + (R.game === 'sixes' ? '' : R.game === 'nine' ? (PTS() ? '' : ' · ' + money(R.rules.pointValue || 1) + '/pt') : ' · ' + money(R.baseBet) + ' base');
+  if (v === 'play') renderPlay(); else if (v === 'card') renderCard(); else if (!document.activeElement?.matches?.('#v-setup input')) renderSetup();
+  wolfify(); noDollars();
+}
+
+/* Optional shared round: everyone who opens the link sees the same live round. Falls back to this phone only. */
+async function pushRemote() {
+  try { await db.doc('rounds/live').set({ json: JSON.stringify(R), at: R.updatedAt }); $('#sync').textContent = 'Shared ✓'; }
+  catch (e) { $('#sync').textContent = 'This phone only'; }
+}
+async function connect() {
+  try {
+    db = window.claude && await window.claude.use('db');
+    if (!db) { $('#sync').textContent = 'This phone only'; return; }
+    $('#sync').textContent = 'Connecting…';
+    let first = true;
+    const timer = setTimeout(() => { $('#sync').textContent = 'This phone only'; }, 10000);
+    db.doc('rounds/live').onSnapshot(snap => {
+      clearTimeout(timer);
+      const d = snap && (typeof snap.data === 'function' ? snap.data() : snap);
+      if (!d || !d.json) { if (first) { first = false; pushRemote(); } return; }
+      if (d.at > R.updatedAt) {
+        try { const n = JSON.parse(d.json); if (n && n.v === C.V) { applyingRemote = true; R = n; try { localStorage.setItem(KEY, d.json); } catch (e) {} render(); applyingRemote = false; } } catch (e) {}
+      } else if (d.at < R.updatedAt && first) setTimeout(pushRemote, 0);
+      first = false;
+      $('#sync').textContent = 'Shared ✓';
+    }, () => { clearTimeout(timer); $('#sync').textContent = 'This phone only'; });
+  } catch (e) { $('#sync').textContent = 'This phone only'; }
+}
+
+load(); cur = firstOpen();
+window.addEventListener('hashchange', render);
+document.addEventListener('focusout', () => setTimeout(() => { if (location.hash === '#setup' && !document.activeElement?.matches?.('#v-setup input')) renderSetup(); }, 0));
+render(); connect();
+}
+</script>
+</body>
+</html>

@@ -80,7 +80,7 @@ dialog::backdrop{background:#0008}
 .hide{display:none!important}
 @media(prefers-reduced-motion:no-preference){.result{transition:background .2s}}
 </style>
-<script src="core.js?v=4bf0ee39"></script>
+<script src="core.js?v=9c614b01"></script>
 </head>
 <body>
 <header><div class="row"><div class="sp"><h1>PRE$$</h1><div class="sub" id="sub">Golf bets, tracked not paid</div></div><div class="sub" id="sync"></div></div></header>
@@ -142,7 +142,8 @@ const RULES = {
     'Each hole is worth a dice roll in dollars. A 2 is the goucher and is worth $0.',
     'A Pre$$, called before the hole, adds a die to that hole and every hole left in the match. It resets to 1 die when a new match starts.',
     'A hammer doubles the number of dice on that hole only. Declining a hammer concedes the hole at the dice before it.',
-    'Best net ball wins. Each player on the winning team wins the dice total, and each loser pays it. Ties push with no roll.'
+    'Best net ball wins. Each player on the winning team wins the dice total, and each loser pays it. Ties push with no roll.',
+    'Every player for himself (2 to 5 players, pick it under Play as): every pair is its own match. Each player wins the roll from every player he beat on the hole and pays it to everyone who beat him. Ties between two players push.'
   ],
   nine: [
     'Three players, 9 points a hole, on net scores.',
@@ -169,7 +170,15 @@ function renderPlay() {
   const before = H.before || [];
   const low = NN ? Math.min(...before) : 0, pressers = NN && low < 0 ? P.map((_, i) => i).filter(i => before[i] === low) : [];
   if (NN) res = H.complete ? P.map((p, i) => `${esc(p.name)} ${H.points[i]} pts <span class="${cls(H.delta[i])}">${sgn(H.delta[i])}</span>`).join(' · ') : 'Tap + or − for anyone who wasn\'t par';
-  else if (SX && !H.rolled && H.winner && H.winner !== 'push') res = `${names(H.winner === 'hawk' ? H.hawkSide : H.otherSide)} win${H.conceded ? ' (hammer declined)' : ''}. Roll ${dn} to see what they win`;
+  else if (SX && H.solo && !H.hawkSide) {
+    const tally = arr => P.map((p, i) => ({ i, v: arr[i] })).sort((a, b) => b.v - a.v);
+    if (H.winner === 'push') res = 'Push. No roll, nobody pays';
+    else if (!H.winner) res = `Every player for himself. Playing for ${dn}`;
+    else if (!H.rolled) res = `${tally(H.beats).filter(x => x.v).map(x => `${esc(P[x.i].name)} ${x.v > 0 ? '+' : '−'}${Math.abs(x.v)}`).join(' · ')} <span class="lbl">(times the roll)</span>. Roll ${dn}: each player wins the roll from everyone he beat`;
+    else if (!H.value) res = 'Goucher. Nobody pays';
+    else res = tally(H.delta).map(x => `${esc(P[x.i].name)} <span class="${cls(x.v)}">${x.v ? sgn(x.v) : 'even'}</span>`).join(' · ') + ` <span class="lbl">(rolled ${H.dice.join('+')})</span>`;
+  }
+  else if (SX && !H.rolled && H.winner && H.winner !== 'push') { const w = H.winner === 'hawk' ? H.hawkSide : H.otherSide; res = `${names(w)} win${w.length > 1 ? '' : 's'}${H.conceded ? ' (hammer declined)' : ''}. Roll ${dn} to see what ${w.length > 1 ? 'they win' : 'he wins'}`; }
   else if (SX && H.winner === 'push') res = 'Push. No roll, nobody pays';
   else if (SX && !H.rolled) res = `${names(H.hawkSide)} vs ${names(H.otherSide)}. Playing for ${dn}`;
   else if (SX && H.complete && !H.value && H.winner !== 'push') res = 'Goucher. Nobody pays';
@@ -198,12 +207,18 @@ function renderPlay() {
       <div class="row" style="margin-top:8px"><div class="sp"><b>Pre$$</b> <span class="lbl">adds a die to this hole and the rest of the match</span></div>${hole.presses ? `<span class="num" style="font-size:22px">×${hole.presses}</span><button class="sq" id="pressDn" aria-label="Undo Pre$$">−</button>` : ''}<button id="pressUp">Pre$$</button></div>`
     : `    <div class="row"><div class="sp"><div class="lbl">Bet this hole${custom ? ' (raised)' : ''}</div><div class="num" style="font-size:30px">${money(bet)}${H.mult > 1 ? ` <span class="lbl">× ${H.mult} = ${money(bet * H.mult)}</span>` : ''}</div></div>
       <button class="sq" id="betDn" aria-label="Lower bet">−</button><button class="sq" id="betUp" aria-label="Raise bet">+</button></div>`}
-    ${NN ? '' : hole.declined ? `<div class="row" style="margin-top:8px"><div class="sp"><b>${sideName(last === 'hawk' ? 'other' : 'hawk')} declined the hammer</b> and conceded.</div><button id="unham">Undo</button></div>`
-      : `<div class="row" style="margin-top:8px">${!hm ? `<button class="ham" data-hm="hawk">${SX ? sideName('hawk') + ' hammer' : 'Hawk team hammers'}</button><button class="ham" data-hm="other">${SX ? sideName('other') + ' hammer' : 'Others hammer'}</button>`
+    ${SX && H.solo && !H.hawkSide ? `<div class="row" style="margin-top:8px"><button class="ham" data-hm="all">Hammer (doubles the dice)</button>${hm ? '<button id="unham">Undo</button>' : ''}</div>
+      ${hm ? `<div class="note">Hammered${hm > 1 ? ' ' + hm + ' times' : ''}: ${H.diceCount} dice on this hole.</div>` : ''}`
+    : NN ? '' : hole.declined ? `<div class="row" style="margin-top:8px"><div class="sp"><b>${sideName(last === 'hawk' ? 'other' : 'hawk')} declined the hammer</b> and conceded.</div><button id="unham">Undo</button></div>`
+      : `<div class="row" style="margin-top:8px">${!hm ? `<button class="ham" data-hm="hawk">${SX ? sideName('hawk') + (H.solo ? ' hammers' : ' hammer') : 'Hawk team hammers'}</button><button class="ham" data-hm="other">${SX ? sideName('other') + (H.solo ? ' hammers' : ' hammer') : 'Others hammer'}</button>`
         : `${hm < R.rules.maxHammers ? `<button class="ham" data-hm="${last === 'hawk' ? 'other' : 'hawk'}">${sideName(last === 'hawk' ? 'other' : 'hawk')} hammers back</button>` : ''}<button id="decl">Declined</button><button id="unham">Undo</button>`}</div>
       ${hm ? `<div class="note">${sideName(last)} hammered ${SX ? `(${H.diceCount} dice)` : `(×${2 ** hm})`}. If the other side declines, they concede the hole at ${SX ? (H.pressDice * 2 ** (hm - 1) > 1 ? H.pressDice * 2 ** (hm - 1) + ' dice' : '1 die') : '×' + 2 ** (hm - 1)}.</div>` : ''}`}
   </div>
-${NN ? '' : SX ? `  <div class="card">
+${NN ? '' : SX && H.solo ? `  <div class="card">
+    <h2>Match ${H.seg + 1} of 3 · holes ${H.seg * 6 + 1}–${H.seg * 6 + 6}</h2>
+    ${P.map((p, i) => `<div class="row"><b class="sp">${esc(p.name)}</b><span class="num ${cls(segSum(i))}" style="font-size:22px">${sgn(segSum(i))}</span></div>`).join('')}
+  </div>
+` : SX ? `  <div class="card">
     <h2>Match ${H.seg + 1} of 3 · holes ${H.seg * 6 + 1}–${H.seg * 6 + 6}</h2>
     <div class="lbl">${esc(H.pairing)}</div>
     <div class="row" style="margin-top:6px"><b class="sp">${names(H.hawkSide)}</b><span class="num ${cls(segSum(H.hawkSide[0]))}" style="font-size:22px">${sgn(segSum(H.hawkSide[0]))}</span></div>
@@ -310,12 +325,14 @@ function renderSetup() {
   const opt = (v, cur, label) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${label}</option>`;
   const g18 = (k, lbl) => [0, 9].map(o => `<div class="lbl">${lbl} ${o ? 'back' : 'front'}</div>` + c[k].slice(o, o + 9).map((v, i) => `<input inputmode="numeric" data-g="${k}" data-i="${o + i}" value="${esc(v)}" aria-label="${lbl} hole ${o + i + 1}">`).join('')).join('');
   const cp = C.COURSES.find(x => x.id === c.preset);
-  const SX = R.game === 'sixes';
+  const SX = R.game === 'sixes', SOLO = SX && r.diceMode === 'solo';
+  const canRm = SOLO ? P.length > 2 : !SX && R.game !== 'nine' && P.length > 3;
+  const canAdd = SOLO ? P.length < 5 : !SX && R.game !== 'nine' && P.length < 6;
   const seats = ['Cart 1 driver', 'Cart 1 passenger', 'Cart 2 driver', 'Cart 2 passenger'];
   const carts = R.carts || [0, 1, 2, 3];
   $('#v-setup').innerHTML = `
   <div class="card"><h2>Game</h2>
-    <select id="game">${opt('hawk', R.game || 'hawk', 'Hawk')}${opt('wolf', R.game, 'Wolf')}${opt('sixes', R.game, 'Dicey Roll (4 players)')}${opt('nine', R.game, '9 Point (3 players)')}</select>
+    <select id="game">${opt('hawk', R.game || 'hawk', 'Hawk')}${opt('wolf', R.game, 'Wolf')}${opt('sixes', R.game, 'Dicey Roll')}${opt('nine', R.game, '9 Point (3 players)')}</select>
     ${rulesHtml(R.game || 'hawk')}
     <label style="display:block;margin-top:10px"><span class="lbl">Play for</span><select id="ptsMode">${opt('money', R.pointsOnly ? 'points' : 'money', 'Money ($)')}${opt('points', R.pointsOnly ? 'points' : 'money', 'Points only (no $)')}</select></label>
     ${R.game === 'nine' ? `<div class="f" style="margin-top:10px">
@@ -324,14 +341,16 @@ function renderSetup() {
       <label><span class="lbl">Low score by 2+ takes all 9</span><select id="sweep">${opt('no', r.nineSweep ? 'yes' : 'no', 'Off')}${opt('yes', r.nineSweep ? 'yes' : 'no', 'On')}</select></label>
       <label><span class="lbl">Settle</span><select id="npay">${opt('pairs', r.ninePay || 'pairs', 'Point difference, each pair')}${opt('avg', r.ninePay, 'Points over or under 3')}</select></label></div>
       <p class="note">Points: 5-3-1 all different, 5-2-2 one low, 4-4-1 two tie low, 3-3-3 all tie. ${(r.ninePay || 'pairs') === 'pairs' ? 'Each pair settles the point difference, so a 5-2-2 hole at $1 is +$6, −$3, −$3.' : 'Each player wins or loses his points minus 3, so a 5-2-2 hole at $1 is +$2, −$1, −$1.'}</p>` : ''}
-    ${SX ? `<div class="f" style="margin-top:10px">${[0, 1, 2].map(k => `<label><span class="lbl">Holes ${k * 6 + 1}–${k * 6 + 6}</span><select data-segm="${k}">${Object.entries(C.PAIRINGS).map(([id, x]) => opt(id, r.segments[k], x.name)).join('')}</select></label>`).join('')}</div>
+    ${SX ? `<label style="display:block;margin-top:10px"><span class="lbl">Play as</span><select id="dmode">${opt('teams', r.diceMode || 'teams', 'Teams (4 players, 2 carts)')}${opt('solo', r.diceMode || 'teams', 'Every player for himself (2 to 5)')}</select></label>` : ''}
+    ${SX && SOLO ? `<p class="note">Head to head: every pair of players is its own match. Each hole, roll the dice and each player wins the roll from every player he beat. A 2 (the goucher) is worth $0. Each Pre$$ adds a die to that hole and the rest of its 6-hole stretch. A hammer doubles the dice on that hole.${P.length === 2 ? ' With 2 players, the other can hammer back, and declining concedes the hole.' : ''}</p>` : ''}
+    ${SX && !SOLO ? `<div class="f" style="margin-top:10px">${[0, 1, 2].map(k => `<label><span class="lbl">Holes ${k * 6 + 1}–${k * 6 + 6}</span><select data-segm="${k}">${Object.entries(C.PAIRINGS).map(([id, x]) => opt(id, r.segments[k], x.name)).join('')}</select></label>`).join('')}</div>
       <p class="note">Each hole is worth a dice roll in dollars, and a 2 (the goucher) is worth $0. Each Pre$$ adds a die to that hole and the rest of its 6-hole match. A hammer doubles the dice on that hole only; a declined hammer concedes the hole at the dice before it. Each winner collects the hole value from one loser.</p>` : ''}
   </div>
-  <div class="card"><h2>Players</h2>${SX && P.length === 4 ? '<p class="note" style="margin-top:-6px">Type each name in his cart seat.</p>' : ''}
-    ${P.map((p, i) => `${SX && P.length === 4 ? `<div class="lbl">${seats[i]}</div>` : ''}<div class="row" style="margin-bottom:8px"><input class="sp" ${cp ? 'style="flex:1 1 100%"' : ''} data-pn="${i}" value="${esc(p.name)}" aria-label="Player ${i + 1} name">
+  <div class="card"><h2>Players</h2>${SX && !SOLO && P.length === 4 ? '<p class="note" style="margin-top:-6px">Type each name in his cart seat.</p>' : ''}
+    ${P.map((p, i) => `${SX && !SOLO && P.length === 4 ? `<div class="lbl">${seats[i]}</div>` : ''}<div class="row" style="margin-bottom:8px"><input class="sp" ${cp ? 'style="flex:1 1 100%"' : ''} data-pn="${i}" value="${esc(p.name)}" aria-label="Player ${i + 1} name">
       <input class="sm" data-ph="${i}" inputmode="decimal" value="${esc(p.hi)}" aria-label="${esc(p.name)} handicap index">${cp ? `<select class="tee" data-pt2="${i}" aria-label="${esc(p.name)} tees"><option value="">${esc(c.tee || '')}</option>${cp.tees.filter(t => t[0] !== c.tee).map(t => opt(esc(t[0]), p.tee || '', esc(t[0]))).join('')}</select>` : ''}<span class="lbl" style="width:52px">gets ${ph[i]}</span>
-      ${P.length > 3 && R.game !== 'sixes' && R.game !== 'nine' ? `<button class="sq" data-rm="${i}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</div>`).join('')}
-    ${P.length < 6 && R.game !== 'sixes' && R.game !== 'nine' ? '<button id="addP">Add player</button>' : ''}
+      ${canRm ? `<button class="sq" data-rm="${i}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</div>`).join('')}
+    ${canAdd ? '<button id="addP">Add player</button>' : ''}
     <p class="note">Type each guy's current GHIN Handicap Index. Pick a tee next to a player only if he plays different tees than the group. Set the tee flip on hole 1 with Re-flip. "Gets" is strokes for this round after slope and your scoring rule.</p></div>
   <div class="card ${SX || R.game === 'nine' ? 'hide' : ''}"><h2>Money</h2><div class="f">
     <label><span class="lbl">Base bet per hole ($)</span><input id="base" inputmode="decimal" value="${esc(R.baseBet)}"></label>
@@ -364,12 +383,18 @@ function renderSetup() {
   if ($('#ptv')) { bind('#ptv', v => r.pointValue = num(v, 1)); bind('#pra', v => r.pressAdd = num(v, 1)); bind('#sweep', v => r.nineSweep = v === 'yes'); bind('#npay', v => r.ninePay = v); }
   bind('#ptsMode', v => R.pointsOnly = v === 'points');
   bind('#game', v => { R.game = v;
-    const need = v === 'nine' ? 3 : v === 'sixes' ? 4 : 0;
+    let need = v === 'nine' ? 3 : v === 'sixes' && r.diceMode !== 'solo' ? 4 : 0;
+    if (v === 'sixes' && r.diceMode === 'solo' && P.length > 5) need = 5;
+    if ((v === 'hawk' || v === 'wolf') && P.length < 3) need = 3;
     if (need && P.length !== need) { // fixed-size games: trim or pad the player list, clear holes
       while (P.length > need) P.pop();
       while (P.length < need) P.push({ name: 'Player ' + (P.length + 1), hi: 10 });
       R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }];
     } R.rules.segments = R.rules.segments || ['drivers', 'cross', 'carts']; R.carts = [0, 1, 2, 3]; });
+  if ($('#dmode')) bind('#dmode', v => { r.diceMode = v;
+    const need = v === 'solo' ? Math.min(5, Math.max(2, P.length)) : 4;
+    if (P.length !== need) { while (P.length > need) P.pop(); while (P.length < need) P.push({ name: 'Player ' + (P.length + 1), hi: 10 }); R.orders = [{ from: 0, order: P.map((_, j) => j) }]; }
+    R.holes = R.holes.map(() => C.blankHole()); });
   document.querySelectorAll('[data-segm]').forEach(e => e.onchange = () => { r.segments[+e.dataset.segm] = e.value; save(); });
   bind('#base', v => R.baseBet = num(v, R.baseBet)); 
   bind('#lone', v => r.loneMult = num(v, 1)); bind('#dumpm', v => r.dumpMult = num(v, 2)); bind('#pay', v => r.payout = v); bind('#late', v => r.loserHawkHoles = +v);

@@ -190,6 +190,7 @@
     carts: { name: 'Cart partners', teams: c => [[c[0], c[1]], [c[2], c[3]]] }
   };
   const dieVal = d => (d === 2 ? 0 : Number(d) || 0);
+  function isSoloDice(r) { return r.rules.diceMode === 'solo'; }
   function sixesSegment(h) { return Math.floor(h / 6); }
   function diceCount(r, h) {
     const seg = sixesSegment(h);
@@ -205,9 +206,11 @@
     const par = Number(r.course.par[h]) || 4;
     const gross = P.map((_, i) => has(hole.scores[i]) ? Number(hole.scores[i]) : par);
     const net = gross.map((g, i) => g - strokes[i]);
-    const seg = sixesSegment(h), pairing = PAIRINGS[(r.rules.segments || [])[seg]] || PAIRINGS.drivers;
+    const seg = sixesSegment(h), solo = isSoloDice(r);
+    const pairing = solo ? { name: 'Every player for himself' } : PAIRINGS[(r.rules.segments || [])[seg]] || PAIRINGS.drivers;
     const carts = r.carts || [0, 1, 2, 3];
-    const [A, B] = pairing.teams(carts);
+    // Solo: head to head, so 1v1 keeps the two sides (hammer back and decline work); 3-5 players have no sides.
+    const [A, B] = solo ? (n === 2 ? [[0], [1]] : [null, null]) : pairing.teams(carts);
     // Each hammer doubles the number of dice (a declined hammer doesn't count). Value = sum of the dice, 2s are $0.
     const hm = hole.hammers.slice(0, r.rules.maxHammers);
     const counted = Math.max(0, hole.declined ? hm.length - 1 : hm.length);
@@ -215,8 +218,20 @@
     const rolled = dice.length === count && dice.every(d => d >= 1 && d <= 6);
     const mult = 1;
     const base = dice.reduce((a, d) => a + dieVal(d), 0);
-    const out = { sixes: true, seg, pairing: pairing.name, hawkSide: A, otherSide: B, net, strokes, delta: Array(n).fill(0),
+    const out = { sixes: true, solo, seg, pairing: pairing.name, hawkSide: A, otherSide: B, net, strokes, delta: Array(n).fill(0),
       complete: false, diceCount: count, pressDice: diceCount(r, h), dice, rolled, mult, base, value: base * mult, bet: base };
+    if (solo && n > 2) {
+      // Every pair is its own match: each player wins the dice total from every player with a worse net score.
+      if (!P.some((_, i) => has(hole.scores[i])) && !hm.length && !(hole.dice || []).length) return out;
+      const lo = Math.min(...net), hi = Math.max(...net);
+      out.winner = lo === hi ? 'push' : 'pairs';
+      out.beats = net.map(x => net.filter(y => y > x).length - net.filter(y => y < x).length);
+      if (!rolled && out.winner !== 'push') return out;
+      out.complete = true;
+      if (out.winner === 'push' || !out.value) return out;
+      out.delta = out.beats.map(b => b * out.value);
+      return out;
+    }
     let winner;
     if (hole.declined && hm.length) { winner = hm[hm.length - 1]; out.conceded = true; }
     else {
@@ -269,7 +284,7 @@
 
   function scoreRound(r) {
     const n = r.players.length, totals = Array(n).fill(0), holes = [];
-    const sixes = r.game === 'sixes' && n === 4;
+    const sixes = r.game === 'sixes' && (isSoloDice(r) ? n >= 2 && n <= 5 : n === 4);
     const nine = r.game === 'nine' && n === 3;
     for (let h = 0; h < 18; h++) {
       const res = nine ? scoreNineHole(r, h) : sixes ? scoreSixesHole(r, h) : scoreHole(r, h, hawkFor(r, h, totals.slice()));
@@ -295,6 +310,6 @@
     return out;
   }
 
-  const api = { ninePoints, ninePointValue, teeFor, PAIRINGS, diceCount, dieVal, COURSES, applyCourse, V, resolvePicks, newRound, blankHole, courseHandicap, playingHandicaps, strokesOnHole, orderAt, hawkFor, baseBetFor, scoreHole, scoreRound, settle, DEFAULT_SI, DEFAULT_PAR };
+  const api = { isSoloDice, ninePoints, ninePointValue, teeFor, PAIRINGS, diceCount, dieVal, COURSES, applyCourse, V, resolvePicks, newRound, blankHole, courseHandicap, playingHandicaps, strokesOnHole, orderAt, hawkFor, baseBetFor, scoreHole, scoreRound, settle, DEFAULT_SI, DEFAULT_PAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HawkCore = api;
 })(this);

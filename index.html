@@ -115,6 +115,17 @@ function save() {
   if (db && !applyingRemote) { clearTimeout(saveT); saveT = setTimeout(pushRemote, 700); }
   render();
 }
+// Past rounds live on this phone only (no login). A round is saved when you tap Save, start a new round, or clear.
+const HKEY = 'press-history';
+const hist = () => { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch (e) { return []; } };
+const scored = rnd => rnd.holes.some(h => Object.values(h.scores || {}).some(v => v !== null && v !== '') || (h.hammers || []).length || (h.dice || []).length || (h.picks || []).length);
+function archive(rnd) {
+  if (!scored(rnd)) return false;
+  const keep = R; R = rnd; const text = summaryText(C.scoreRound(rnd)); R = keep;
+  const id = rnd.id || String(rnd.updatedAt), list = hist().filter(x => x.id !== id);
+  list.unshift({ id, at: rnd.updatedAt || Date.now(), text, round: JSON.parse(JSON.stringify(rnd)) });
+  try { localStorage.setItem(HKEY, JSON.stringify(list.slice(0, 60))); return true; } catch (e) { return false; }
+}
 function firstOpen() { const S = C.scoreRound(R); const h = S.holes.findIndex(x => !x.complete); return h < 0 ? 17 : h; }
 
 function ask(msg, yes) {
@@ -307,6 +318,7 @@ function renderCard() {
     ${PTS() ? P.map((p, i) => [p, S.totals[i]]).sort((a, b) => b[1] - a[1]).map(([p, t], k) => `<div class="row" style="padding:6px 0"><div class="sp"><b>${k + 1}. ${esc(p.name)}</b></div><div class="num ${cls(t)}" style="font-size:24px">${sgn(t)}</div></div>`).join('')
       : S.settle.length ? S.settle.map(t => `<div class="row" style="padding:6px 0"><div class="sp"><b>${esc(P[t.from].name)}</b> pays <b>${esc(P[t.to].name)}</b></div><div class="num" style="font-size:24px">${money(t.amount)}</div></div>`).join('') : '<p class="lbl">All square so far.</p>'}
     <div class="row" style="margin-top:8px"><button class="pri sp" id="copy">Copy summary for the group text</button></div>
+    <div class="row" style="margin-top:8px"><button class="sp" id="saveR">Save to past rounds</button></div>
     <p class="note">${done} of 18 holes scored. ${PTS() ? 'Points only: no money is shown anywhere.' : 'This app only keeps track. Pay each other however your group does.'}</p></div>
   <div class="card"><h2>Hole by hole</h2><div class="scroll"><table>
     <thead><tr><th>Hole</th><th>${R.game === 'sixes' ? 'Dice' : R.game === 'nine' ? 'Points' : 'Hawk'}</th><th>${R.game === 'sixes' ? 'Worth' : R.game === 'nine' ? 'Value' : 'Bet'}</th>${P.map(p => `<th>${esc(p.name.slice(0, 5))}</th>`).join('')}</tr></thead>
@@ -316,7 +328,17 @@ function renderCard() {
       const how = !h.hawkSide ? '' : (h.alone ? ' alone' : '+' + P[h.partner].name.slice(0, 5)) + (h.dumps ? ` (${h.dumps} dump${h.dumps > 1 ? 's' : ''})` : '');
       return `<tr data-h="${k}" style="cursor:pointer"><td>${k + 1}</td><td style="text-align:left">${esc(P[h.hawk].name.slice(0, 5) + how)}</td><td>${money(h.bet)}${h.mult > 1 ? '×' + h.mult : ''}</td>${P.map((_, i) => `<td class="${cls(h.delta[i])}">${h.complete ? (h.delta[i] ? sgn(h.delta[i]) : '·') : ''}</td>`).join('')}</tr>`; }).join('')}</tbody>
     <tfoot><tr><td colspan="3">Total</td>${P.map((_, i) => `<td class="${cls(S.totals[i])}">${sgn(S.totals[i])}</td>`).join('')}</tr></tfoot>
-  </table></div><p class="note">Tap a hole to open it.</p></div>`;
+  </table></div><p class="note">Tap a hole to open it.</p></div>
+  <div class="card"><h2>Past rounds</h2>${(() => { const L = hist(); return L.length ? L.map((x, k) => `<details style="padding:6px 0;border-top:1px solid #0001"><summary><b>${esc(new Date(x.at).toLocaleDateString())}</b> · ${esc(x.text.split('\n')[0].replace(/^PRE\$\$ /, '').replace(/ · [^·]*$/, ''))}</summary>
+      <div style="white-space:pre-wrap;font-size:14px;margin:6px 0">${esc(x.text.split('\n').slice(1).join('\n'))}</div>
+      <div class="row"><button data-hcopy="${k}">Copy</button><button data-hopen="${k}">Open</button><button data-hdel="${k}" style="color:var(--lose)">Delete</button></div></details>`).join('')
+      : '<p class="lbl">No saved rounds yet. Tap Save to past rounds, or start a new round, and it lands here.</p>'; })()}
+    <p class="note">Saved on this phone only. Deleting the app or clearing browser data erases them.</p></div>`;
+  $('#saveR').onclick = () => { $('#saveR').textContent = archive(R) ? 'Saved' : 'Nothing scored yet'; setTimeout(renderCard, 900); };
+  const L = hist();
+  document.querySelectorAll('[data-hcopy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(L[+b.dataset.hcopy].text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy blocked'; } });
+  document.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => ask('Delete this saved round?', () => { const l = hist(); l.splice(+b.dataset.hdel, 1); localStorage.setItem(HKEY, JSON.stringify(l)); render(); }));
+  document.querySelectorAll('[data-hopen]').forEach(b => b.onclick = () => ask('Open this round? The round on screen now is saved to past rounds first.', () => { archive(R); const x = hist().find(y => y.id === L[+b.dataset.hopen].id) || L[+b.dataset.hopen]; R = JSON.parse(JSON.stringify(x.round)); cur = 0; save(); }));
   $('#copy').onclick = async () => { const b = $('#copy'); try { await navigator.clipboard.writeText(summaryText(S)); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy blocked here. Screenshot this instead.'; } };
   document.querySelectorAll('tr[data-h]').forEach(t => t.onclick = () => { cur = +t.dataset.h; location.hash = 'play'; });
 }
@@ -408,8 +430,8 @@ function renderSetup() {
   if ($('#tee')) bind('#tee', v => C.applyCourse(R, c.preset, v)); bind('#slope', v => c.slope = num(v, 113)); bind('#rating', v => c.rating = num(v, 72));
   bind('#scoring', v => r.scoring = v); bind('#allow', v => r.allowance = num(v, 100));
   document.querySelectorAll('[data-g]').forEach(e => e.onchange = () => { c[e.dataset.g][+e.dataset.i] = num(e.value, c[e.dataset.g][+e.dataset.i]); save(); });
-  $('#wipe').onclick = () => ask('Clear every score and every player? This can\'t be undone.', () => { const n = C.newRound(); n.course = c; n.rules = r; n.game = R.game; n.baseBet = R.baseBet; R = n; cur = 0; save(); });
-  $('#newR').onclick = () => ask('Clear all scores and start a new round?', () => { const n = C.newRound(P); n.course = c; n.rules = r; n.orders = [{ from: 0, order: C.orderAt(R, 0).order }]; n.baseBet = R.baseBet; R = n; cur = 0; save(); location.hash = 'play'; });
+  $('#wipe').onclick = () => ask('Clear every score and every player? The round is saved to Past rounds on the Tally tab first.', () => { archive(R); const n = C.newRound(); n.course = c; n.rules = r; n.game = R.game; n.baseBet = R.baseBet; R = n; cur = 0; save(); });
+  $('#newR').onclick = () => ask('Start a new round? This one is saved to Past rounds on the Tally tab.', () => { archive(R); const n = C.newRound(P); n.course = c; n.rules = r; n.orders = [{ from: 0, order: C.orderAt(R, 0).order }]; n.baseBet = R.baseBet; R = n; cur = 0; save(); location.hash = 'play'; });
 }
 
 // Wolf is Hawk with a different name: swap the word everywhere on screen except the game picker.

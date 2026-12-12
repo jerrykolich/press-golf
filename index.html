@@ -39,7 +39,7 @@ button.ham{background:var(--flag);color:#1b1400;border-color:#d6a919;font-size:1
 button.sq{width:44px;padding:0;font-size:22px}
 input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 input.sm{width:64px}
-select.tee{width:120px;padding:0 4px;font-size:15px}
+select.tee{width:104px;padding:0 4px;font-size:15px}
 .holebar{display:flex;align-items:center;gap:8px}
 .holebar .mid{flex:1;text-align:center}
 .holebar .big{font:700 40px/1 'Barlow Condensed',sans-serif}
@@ -50,6 +50,7 @@ select.tee{width:120px;padding:0 4px;font-size:15px}
 .pl .nm{font-weight:600}.pl .nm small{display:block;color:var(--mute);font-weight:400;font-size:13px}
 .sc{font:700 30px/1 'Barlow Condensed',sans-serif;width:44px;text-align:center}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--flag);margin-left:3px;vertical-align:middle}
+.dot.give{background:none;border:2px solid var(--flag);width:6px;height:6px}
 .tag{font-size:12px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--flag);color:#1b1400;margin-left:6px}
 .tag.p{background:var(--green);color:#fff}
 .result{font:700 22px/1.2 'Barlow Condensed',sans-serif;text-align:center;padding:12px;border-radius:12px;background:var(--bg)}
@@ -153,6 +154,7 @@ const RULES = {
     'Only the player down the most can Pre$$. Each Pre$$ raises the point value for the rest of the round.'
   ]
 };
+const hiStr = h => (Number(h) < 0 ? '+' + Math.abs(h) : String(h ?? ''));
 const rulesHtml = g => `<details class="rules"><summary>How to play ${g === 'sixes' ? 'Dicey Roll' : g === 'nine' ? '9 Point' : 'Hawk'}</summary><ul>${(RULES[g === 'wolf' ? 'hawk' : g] || RULES.hawk).map(t => `<li>${t}</li>`).join('')}</ul></details>`;
 let flip = null; // re-flip in progress: array of player indexes tapped so far
 function renderPlay() {
@@ -240,7 +242,7 @@ ${NN ? '' : SX && H.solo ? `  <div class="card">
   <div class="card">
     ${P.map((p, i) => { const sc = hole.scores[i]; const hs = sc !== undefined && sc !== '' && sc !== null;
       const tag = NN ? (H.complete ? `<span class="tag p">${H.points[i]} pts</span>` : '') : SX ? '' : H.hawkSide ? (H.hawkSide.includes(i) ? (i === H.hawk ? '<span class="tag">Hawk</span>' : '<span class="tag p">Partner</span>') : '') : (i === hawk ? '<span class="tag">Hawk</span>' : '');
-      return `<div class="pl"><div class="nm">${esc(p.name)}${tag}${'<span class="dot"></span>'.repeat(Math.max(0, H.strokes[i]))}<small>${H.strokes[i] ? 'Net ' + H.net[i] : '&nbsp;'}</small></div>
+      return `<div class="pl"><div class="nm">${esc(p.name)}${tag}${'<span class="dot"></span>'.repeat(Math.max(0, H.strokes[i]))}${'<span class="dot give" title="gives a stroke"></span>'.repeat(Math.max(0, -H.strokes[i]))}<small>${H.strokes[i] ? 'Net ' + H.net[i] : '&nbsp;'}</small></div>
       <button class="sq" data-dn="${i}" aria-label="${esc(p.name)} minus">−</button><div class="sc" ${hs ? '' : 'style="opacity:.4"'}>${hs ? esc(sc) : par}</div><button class="sq" data-up="${i}" aria-label="${esc(p.name)} plus">+</button></div>`; }).join('')}
   </div>
   <div class="result" id="res">${res}</div>
@@ -348,10 +350,10 @@ function renderSetup() {
   </div>
   <div class="card"><h2>Players</h2>${SX && !SOLO && P.length === 4 ? '<p class="note" style="margin-top:-6px">Type each name in his cart seat.</p>' : ''}
     ${P.map((p, i) => `${SX && !SOLO && P.length === 4 ? `<div class="lbl">${seats[i]}</div>` : ''}<div class="row" style="margin-bottom:8px"><input class="sp" ${cp ? 'style="flex:1 1 100%"' : ''} data-pn="${i}" value="${esc(p.name)}" aria-label="Player ${i + 1} name">
-      <input class="sm" data-ph="${i}" inputmode="decimal" value="${esc(p.hi)}" aria-label="${esc(p.name)} handicap index">${cp ? `<select class="tee" data-pt2="${i}" aria-label="${esc(p.name)} tees"><option value="">${esc(c.tee || '')}</option>${cp.tees.filter(t => t[0] !== c.tee).map(t => opt(esc(t[0]), p.tee || '', esc(t[0]))).join('')}</select>` : ''}<span class="lbl" style="width:52px">gets ${ph[i]}</span>
+      <button class="sq${p.hi < 0 ? ' on' : ''}" data-plus="${i}" aria-label="${esc(p.name)} plus handicap" aria-pressed="${p.hi < 0}" style="width:34px;padding:0;${p.hi < 0 ? 'background:var(--flag);color:#fff' : ''}">+</button><input class="sm" data-ph="${i}" inputmode="decimal" value="${esc(hiStr(p.hi))}" aria-label="${esc(p.name)} handicap index">${cp ? `<select class="tee" data-pt2="${i}" aria-label="${esc(p.name)} tees"><option value="">${esc(c.tee || '')}</option>${cp.tees.filter(t => t[0] !== c.tee).map(t => opt(esc(t[0]), p.tee || '', esc(t[0]))).join('')}</select>` : ''}<span class="lbl" style="width:52px">${ph[i] < 0 ? 'gives ' + -ph[i] : 'gets ' + ph[i]}</span>
       ${canRm ? `<button class="sq" data-rm="${i}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</div>`).join('')}
     ${canAdd ? '<button id="addP">Add player</button>' : ''}
-    <p class="note">Type each guy's current GHIN Handicap Index. Pick a tee next to a player only if he plays different tees than the group. Set the tee flip on hole 1 with Re-flip. "Gets" is strokes for this round after slope and your scoring rule.</p></div>
+    <p class="note">Type each guy's current GHIN Handicap Index. For a plus handicap, tap + next to his index (or type +2.1); he gives strokes back on the easiest holes, shown as hollow dots. Pick a tee next to a player only if he plays different tees than the group. Set the tee flip on hole 1 with Re-flip. "Gets" is strokes for this round after slope and your scoring rule.</p></div>
   <div class="card ${SX || R.game === 'nine' ? 'hide' : ''}"><h2>Money</h2><div class="f">
     <label><span class="lbl">Base bet per hole ($)</span><input id="base" inputmode="decimal" value="${esc(R.baseBet)}"></label>
     <label><span class="lbl">Payout</span><select id="pay">${opt('pot', r.payout, 'Fixed hole value')}${opt('split', r.payout, 'Losers pay bet, split')}${opt('each', r.payout, 'Each loser pays each winner')}</select></label>
@@ -377,7 +379,10 @@ function renderSetup() {
   const bind = (id, fn) => $(id).onchange = e => { fn(e.target.value); save(); };
   document.querySelectorAll('[data-pn]').forEach(e => e.onchange = () => { P[+e.dataset.pn].name = e.value.trim() || 'Player'; save(); });
   document.querySelectorAll('[data-pt2]').forEach(e => e.onchange = () => { P[+e.dataset.pt2].tee = e.value || null; save(); });
-  document.querySelectorAll('[data-ph]').forEach(e => e.onchange = () => { P[+e.dataset.ph].hi = num(e.value, 0); save(); });
+  // A plus handicap is stored as a negative index. Typing "+2.1" (as GHIN shows it) means plus 2.1.
+  document.querySelectorAll('[data-ph]').forEach(e => e.onchange = () => { const v = e.value.trim(), x = Math.abs(num(v.replace(/^[+-]/, ''), 0)), p = P[+e.dataset.ph];
+    p.hi = /^\+/.test(v) ? -x : /^-/.test(v) ? x : (p.hi < 0 ? -x : x); save(); });
+  document.querySelectorAll('[data-plus]').forEach(e => e.onclick = () => { const p = P[+e.dataset.plus]; p.hi = -Number(p.hi || 0); save(); });
   document.querySelectorAll('[data-rm]').forEach(e => e.onclick = () => ask(`Remove ${P[+e.dataset.rm].name}? Scores on this round are cleared.`, () => { P.splice(+e.dataset.rm, 1); R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }]; save(); }));
   if ($('#addP')) $('#addP').onclick = () => ask('Add a player? Scores on this round are cleared.', () => { P.push({ name: 'Player ' + (P.length + 1), hi: 10 }); R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }]; save(); });
   if ($('#ptv')) { bind('#ptv', v => r.pointValue = num(v, 1)); bind('#pra', v => r.pressAdd = num(v, 1)); bind('#sweep', v => r.nineSweep = v === 'yes'); bind('#npay', v => r.ninePay = v); }

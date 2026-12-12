@@ -37,7 +37,11 @@
     { id: 'falcon-ridge', name: 'Falcon Ridge (Lenexa, KS)',
       par: [4, 4, 4, 4, 3, 5, 3, 5, 4, 4, 5, 3, 4, 3, 5, 3, 5, 4],
       si: [17, 5, 9, 1, 15, 7, 11, 13, 3, 8, 4, 18, 2, 16, 14, 10, 12, 6],
-      tees: [['Black', 72.7, 136], ['Blue', 70.5, 126], ['White', 69.3, 122]] }
+      tees: [['Black', 72.7, 136], ['Blue', 70.5, 126], ['White', 69.3, 122]] },
+    { id: 'paynes-valley', name: "Payne's Valley (Hollister, MO)",
+      par: [4, 3, 4, 5, 3, 4, 4, 5, 4, 3, 4, 4, 5, 4, 4, 3, 4, 5],
+      si: [3, 7, 17, 11, 9, 13, 15, 5, 1, 16, 12, 18, 2, 10, 4, 14, 8, 6],
+      tees: [['Tiger', 75.6, 132], ['Gold', 73.2, 125], ['White', 69.4, 119], ['Red', 64.0, 102]] }
   ];
   function applyCourse(r, id, tee) {
     const c = COURSES.find(x => x.id === id);

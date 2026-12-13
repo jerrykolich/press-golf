@@ -41,7 +41,11 @@
     { id: 'paynes-valley', name: "Payne's Valley (Hollister, MO)",
       par: [4, 3, 4, 5, 3, 4, 4, 5, 4, 3, 4, 4, 5, 4, 4, 3, 4, 5],
       si: [3, 7, 17, 11, 9, 13, 15, 5, 1, 16, 12, 18, 2, 10, 4, 14, 8, 6],
-      tees: [['Tiger', 75.6, 132], ['Gold', 73.2, 125], ['White', 69.4, 119], ['Red', 64.0, 102]] }
+      tees: [['Tiger', 75.6, 132], ['Gold', 73.2, 125], ['White', 69.4, 119], ['Red', 64.0, 102]] },
+    { id: 'tpc-sawgrass', name: 'TPC Sawgrass Stadium (Ponte Vedra, FL)',
+      par: [4, 5, 3, 4, 4, 4, 4, 3, 5, 4, 5, 4, 3, 4, 4, 5, 3, 4],
+      si: [11, 15, 17, 9, 3, 13, 1, 7, 5, 12, 8, 16, 18, 4, 6, 10, 14, 2],
+      tees: [['The Players', 76.8, 155], ['Blue', 73.9, 148], ['Blue/White', 72.3, 144], ['White', 70.8, 138], ['White/Green', 68.1, 126], ['Green', 65.8, 116]] }
   ];
   function applyCourse(r, id, tee) {
     const c = COURSES.find(x => x.id === id);

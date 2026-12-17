@@ -45,7 +45,12 @@
     { id: 'tpc-sawgrass', name: 'TPC Sawgrass Stadium (Ponte Vedra, FL)',
       par: [4, 5, 3, 4, 4, 4, 4, 3, 5, 4, 5, 4, 3, 4, 4, 5, 3, 4],
       si: [11, 15, 17, 9, 3, 13, 1, 7, 5, 12, 8, 16, 18, 4, 6, 10, 14, 2],
-      tees: [['The Players', 76.8, 155], ['Blue', 73.9, 148], ['Blue/White', 72.3, 144], ['White', 70.8, 138], ['White/Green', 68.1, 126], ['Green', 65.8, 116]] }
+      tees: [['The Players', 76.8, 155], ['Blue', 73.9, 148], ['Blue/White', 72.3, 144], ['White', 70.8, 138], ['White/Green', 68.1, 126], ['Green', 65.8, 116]] },
+    // 9-hole course played twice. Hole handicaps: GolfPass front nine, back nine = front + 1. Ratings: 18-hole (18Birdies).
+    { id: 'falcon-valley', name: 'Falcon Valley (Lenexa, KS)',
+      par: [5, 3, 4, 5, 3, 4, 4, 4, 4, 5, 3, 4, 5, 3, 4, 4, 4, 4],
+      si: [7, 11, 5, 3, 17, 15, 1, 9, 13, 8, 12, 6, 4, 18, 16, 2, 10, 14],
+      tees: [['Black', 73.8, 135], ['Blue', 71.0, 127], ['White', 69.4, 122], ['Red', 66.2, 118]] }
   ];
   function applyCourse(r, id, tee) {
     const c = COURSES.find(x => x.id === id);

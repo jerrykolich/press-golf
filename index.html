@@ -81,7 +81,7 @@ dialog::backdrop{background:#0008}
 .hide{display:none!important}
 @media(prefers-reduced-motion:no-preference){.result{transition:background .2s}}
 </style>
-<script src="core.js?v=642d008c"></script>
+<script src="core.js?v=bd17ecee"></script>
 </head>
 <body>
 <header><div class="row"><div class="sp"><h1>PRE$$</h1><div class="sub" id="sub">Golf bets, tracked not paid</div></div><div class="sub" id="sync"></div></div></header>
@@ -218,7 +218,7 @@ function renderPlay() {
       <div class="row" style="margin-top:8px"><button class="pri sp" id="roll1" ${H.rolled ? 'disabled' : ''}>Roll ${H.rolled ? 'done' : 'die ' + ((hole.dice || []).filter(Boolean).length + 1) + ' of ' + H.diceCount}</button>${(hole.undo || []).length ? '<button id="undoStep">Undo</button>' : ''}${H.diceCount > 1 && !H.rolled ? `<button class="sp" id="roll">${H.dice.some(Boolean) ? 'Roll the rest' : 'Roll all'}</button>` : ''}</div>
       <div class="note">Roll after any hammer, since a hammer doubles the dice. Tap a die to set it by hand. A 2 is the goucher: $0.</div>
       <div class="row" style="margin-top:8px"><div class="sp"><b>Pre$$</b> <span class="lbl">adds a die to this hole and the rest of the match</span></div>${hole.presses ? `<span class="num" style="font-size:22px">×${hole.presses}</span><button class="sq" id="pressDn" aria-label="Undo Pre$$">−</button>` : ''}<button id="pressUp">Pre$$</button></div>`
-    : `    <div class="row"><div class="sp"><div class="lbl">Bet this hole${custom ? ' (raised)' : ''}</div><div class="num" style="font-size:30px">${money(bet)}${H.mult > 1 ? ` <span class="lbl">× ${H.mult} = ${money(bet * H.mult)}</span>` : ''}</div></div>
+    : `    <div class="row"><div class="sp"><div class="lbl">Bet this hole${hole.lock ? ' (locked)' : custom ? ' (raised)' : ''}</div><div class="num" style="font-size:30px">${money(bet)}${H.mult > 1 ? ` <span class="lbl">× ${H.mult} = ${money(bet * H.mult)}</span>` : ''}</div></div>
       <button class="sq" id="betDn" aria-label="Lower bet">−</button><button class="sq" id="betUp" aria-label="Raise bet">+</button></div>
       <div class="row" style="margin-top:8px"><input class="sm" id="betSet" inputmode="decimal" value="${esc(bet)}" aria-label="Bet amount"><button class="sp" id="betRest">Bet from hole ${cur + 1} to 18</button></div>`}
     ${SX && H.solo && !H.hawkSide ? `<div class="row" style="margin-top:8px"><button class="ham" data-hm="all">Hammer (doubles the dice)</button>${hm ? '<button id="unham">Undo</button>' : ''}</div>
@@ -321,6 +321,8 @@ function renderCard() {
       : S.settle.length ? S.settle.map(t => `<div class="row" style="padding:6px 0"><div class="sp"><b>${esc(P[t.from].name)}</b> pays <b>${esc(P[t.to].name)}</b></div><div class="num" style="font-size:24px">${money(t.amount)}</div></div>`).join('') : '<p class="lbl">All square so far.</p>'}
     <div class="row" style="margin-top:8px"><button class="pri sp" id="copy">Copy summary for the group text</button></div>
     <div class="row" style="margin-top:8px"><button class="sp" id="saveR">Save to past rounds</button></div>
+    <div class="row" style="margin-top:8px"><button class="sp" id="lockH">Lock holes played (${done})</button>${R.holes.some(h => h.lock) ? '<button id="unlockH">Unlock</button>' : ''}</div>
+    ${R.holes.some(h => h.lock) ? `<p class="note">Locked: holes ${R.holes.map((h, k) => h.lock ? k + 1 : 0).filter(Boolean).join(', ')}. Changes to bets or handicaps won't move their money.</p>` : ''}
     <p class="note">${done} of 18 holes scored. ${PTS() ? 'Points only: no money is shown anywhere.' : 'This app only keeps track. Pay each other however your group does.'}</p></div>
   <div class="card"><h2>Hole by hole</h2><div class="scroll"><table>
     <thead><tr><th>Hole</th><th>${R.game === 'sixes' ? 'Dice' : R.game === 'nine' ? 'Points' : 'Hawk'}</th><th>${R.game === 'sixes' ? 'Worth' : R.game === 'nine' ? 'Value' : 'Bet'}</th>${P.map(p => `<th>${esc(p.name.slice(0, 5))}</th>`).join('')}</tr></thead>
@@ -336,6 +338,8 @@ function renderCard() {
       <div class="row"><button data-hcopy="${k}">Copy</button><button data-hopen="${k}">Open</button><button data-hdel="${k}" style="color:var(--lose)">Delete</button></div></details>`).join('')
       : '<p class="lbl">No saved rounds yet. Tap Save to past rounds, or start a new round, and it lands here.</p>'; })()}
     <p class="note">Saved on this phone only. Deleting the app or clearing browser data erases them.</p></div>`;
+  $('#lockH').onclick = () => { S.holes.forEach((h, k) => { if (h.complete) R.holes[k].lock = { strokes: h.strokes.slice(), bet: C.baseBetFor(R, k) }; }); save(); };
+  if ($('#unlockH')) $('#unlockH').onclick = () => ask('Unlock all holes? Their money will follow the current bets and handicaps again.', () => { R.holes.forEach(h => delete h.lock); save(); });
   $('#saveR').onclick = () => { $('#saveR').textContent = archive(R) ? 'Saved' : 'Nothing scored yet'; setTimeout(renderCard, 900); };
   const L = hist();
   document.querySelectorAll('[data-hcopy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(L[+b.dataset.hcopy].text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy blocked'; } });

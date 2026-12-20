@@ -130,7 +130,10 @@
     }
     return o.order[(h - o.from) % o.order.length];
   }
+  // A locked hole keeps the strokes and bet it was played with, whatever changes in Setup later.
+  function lockedStrokes(hole, n) { const l = hole.lock; return l && Array.isArray(l.strokes) && l.strokes.length === n ? l.strokes.slice() : null; }
   function baseBetFor(r, h) {
+    if (r.holes[h].lock && isFinite(Number(r.holes[h].lock.bet))) return Number(r.holes[h].lock.bet);
     const b = r.holes[h].bet;
     return b != null && b !== '' && isFinite(Number(b)) ? Number(b) : Number(r.baseBet);
   }
@@ -152,7 +155,7 @@
   function scoreHole(r, h, hawk) { // Hawk
     const hole = r.holes[h], P = r.players, n = P.length;
     const ph = playingHandicaps(r), si = Number(r.course.si[h]) || (h + 1);
-    const strokes = ph.map(p => strokesOnHole(p, si));
+    const strokes = lockedStrokes(hole, n) || ph.map(p => strokesOnHole(p, si));
     // A blank score counts as par: only birdies and bogeys need entering.
     const par = Number(r.course.par[h]) || 4;
     const gross = P.map((_, i) => has(hole.scores[i]) ? Number(hole.scores[i]) : par);
@@ -214,7 +217,7 @@
   function scoreSixesHole(r, h) {
     const hole = r.holes[h], P = r.players, n = P.length;
     const ph = playingHandicaps(r), si = Number(r.course.si[h]) || (h + 1);
-    const strokes = ph.map(p => strokesOnHole(p, si));
+    const strokes = lockedStrokes(hole, n) || ph.map(p => strokesOnHole(p, si));
     // A blank score counts as par: only birdies and bogeys need entering.
     const par = Number(r.course.par[h]) || 4;
     const gross = P.map((_, i) => has(hole.scores[i]) ? Number(hole.scores[i]) : par);
@@ -282,7 +285,7 @@
   function scoreNineHole(r, h) {
     const hole = r.holes[h], P = r.players, n = P.length;
     const ph = playingHandicaps(r), si = Number(r.course.si[h]) || (h + 1);
-    const strokes = ph.map(p => strokesOnHole(p, si));
+    const strokes = lockedStrokes(hole, n) || ph.map(p => strokesOnHole(p, si));
     const par = Number(r.course.par[h]) || 4;
     const net = P.map((_, i) => (has(hole.scores[i]) ? Number(hole.scores[i]) : par) - strokes[i]);
     const pv = ninePointValue(r, h);

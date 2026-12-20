@@ -219,7 +219,8 @@ function renderPlay() {
       <div class="note">Roll after any hammer, since a hammer doubles the dice. Tap a die to set it by hand. A 2 is the goucher: $0.</div>
       <div class="row" style="margin-top:8px"><div class="sp"><b>Pre$$</b> <span class="lbl">adds a die to this hole and the rest of the match</span></div>${hole.presses ? `<span class="num" style="font-size:22px">×${hole.presses}</span><button class="sq" id="pressDn" aria-label="Undo Pre$$">−</button>` : ''}<button id="pressUp">Pre$$</button></div>`
     : `    <div class="row"><div class="sp"><div class="lbl">Bet this hole${custom ? ' (raised)' : ''}</div><div class="num" style="font-size:30px">${money(bet)}${H.mult > 1 ? ` <span class="lbl">× ${H.mult} = ${money(bet * H.mult)}</span>` : ''}</div></div>
-      <button class="sq" id="betDn" aria-label="Lower bet">−</button><button class="sq" id="betUp" aria-label="Raise bet">+</button></div>`}
+      <button class="sq" id="betDn" aria-label="Lower bet">−</button><button class="sq" id="betUp" aria-label="Raise bet">+</button></div>
+      <div class="row" style="margin-top:8px"><input class="sm" id="betSet" inputmode="decimal" value="${esc(bet)}" aria-label="Bet amount"><button class="sp" id="betRest">Bet from hole ${cur + 1} to 18</button></div>`}
     ${SX && H.solo && !H.hawkSide ? `<div class="row" style="margin-top:8px"><button class="ham" data-hm="all">Hammer (doubles the dice)</button>${hm ? '<button id="unham">Undo</button>' : ''}</div>
       ${hm ? `<div class="note">Hammered${hm > 1 ? ' ' + hm + ' times' : ''}: ${H.diceCount} dice on this hole.</div>` : ''}`
     : NN ? '' : hole.declined ? `<div class="row" style="margin-top:8px"><div class="sp"><b>${sideName(last === 'hawk' ? 'other' : 'hawk')} declined the hammer</b> and conceded.</div><button id="unham">Undo</button></div>`
@@ -264,6 +265,7 @@ ${NN ? '' : SX && H.solo ? `  <div class="card">
   on('#prev', () => { cur = (cur + 17) % 18; flip = null; render(); });
   on('#next', () => { cur = (cur + 1) % 18; flip = null; render(); });
   on('#betUp', () => { hole.bet = bet + 1; save(); });
+  on('#betRest', () => { const v = parseFloat($('#betSet').value); if (!isFinite(v) || v < 0) return; ask(`Make ${money(v)} the bet on holes ${cur + 1} to 18? Earlier holes stay as they are.`, () => { for (let k = cur; k < 18; k++) R.holes[k].bet = v === Number(R.baseBet) ? null : v; save(); }); });
   on('#betDn', () => { hole.bet = Math.max(0, bet - 1); if (hole.bet === Number(R.baseBet)) hole.bet = null; save(); });
   // Step-by-step undo for rolls, hammers, declines and Pre$$es on this hole.
   const snap = () => { hole.undo = (hole.undo || []).concat([JSON.stringify({ dice: hole.dice || [], hammers: hole.hammers, declined: hole.declined, presses: hole.presses || 0, pressBy: hole.pressBy || [] })]).slice(-40); };

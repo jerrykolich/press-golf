@@ -134,8 +134,13 @@ function ask(msg, yes) {
   d.showModal();
 }
 
-function strip(S) {
-  return '<div class="strip">' + R.players.map((p, i) => `<div><span>${esc(p.name)}</span><b class="${cls(S.totals[i])}">${sgn(S.totals[i])}</b></div>`).join('') + '</div>';
+// h given: totals through that hole (what everyone stood at after it), with the round total underneath when different.
+function strip(S, h) {
+  const last = S.holes.reduce((a, x, k) => x.complete ? k : a, -1);
+  const thru = h == null || h >= last ? null : S.holes[h].before.map((b, i) => b + (S.holes[h].complete ? S.holes[h].delta[i] : 0));
+  return (thru ? `<div class="lbl" style="margin:0 2px 4px">Through hole ${h + 1} · round total underneath</div>` : '') + '<div class="strip">' + R.players.map((p, i) => thru
+    ? `<div><span>${esc(p.name)}</span><b class="${cls(thru[i])}">${sgn(thru[i])}</b><small class="lbl" style="display:block">now ${sgn(S.totals[i])}</small></div>`
+    : `<div><span>${esc(p.name)}</span><b class="${cls(S.totals[i])}">${sgn(S.totals[i])}</b></div>`).join('') + '</div>';
 }
 
 const RULES = {
@@ -202,7 +207,7 @@ function renderPlay() {
   } else res = `Hole worth ${money(H.value)} · ${names(H.hawkSide)} vs ${names(H.otherSide)}`;
   const o = C.orderAt(R, cur);
   const hawkLbl = SX || NN ? '' : esc(P[H.hawk].name) + (H.dumps ? ` <span class="lbl">(${H.dumps} dump${H.dumps > 1 ? 's' : ''}, ×${R.rules.dumpMult ** H.dumps})</span>` : '');
-  $('#v-play').innerHTML = strip(S) + `
+  $('#v-play').innerHTML = strip(S, cur) + `
   <div class="card">
     <div class="holebar"><button class="sq" id="prev" aria-label="Previous hole">‹</button>
       <div class="mid"><div class="big">Hole ${cur + 1}</div><div class="lbl">Par ${par} · Hcp ${esc(si)}${R.rules.scoring !== 'gross' ? ' · dots = strokes' : ''}</div></div>

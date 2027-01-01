@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="PRE$$">
 <title>PRE$$</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: a caddie's scorecard, quick and plain, money in big numbers.
    IDEA: the pencil scorecard clipped to the cart, with the Hawk's pick on top.
@@ -83,7 +83,7 @@ dialog::backdrop{background:#0008}
 </style>
 <script src="core.js?v=1b142bd9"></script>
 <script src="live-config.js?v=f04cec96"></script>
-<script src="live.js?v=7bc15491"></script>
+<script src="live.js?v=13d2ac93"></script>
 </head>
 <body>
 <header><div class="row"><div class="sp"><h1>PRE$$</h1><div class="sub" id="sub">Golf bets, tracked not paid</div></div><div class="sub" id="sync"></div></div></header>
@@ -567,6 +567,8 @@ load(); cur = firstOpen();
 window.addEventListener('hashchange', render);
 document.addEventListener('focusout', () => setTimeout(() => { if (location.hash === '#setup' && !document.activeElement?.matches?.('#v-setup input')) render(); }, 0));
 render(); connect();
+// Reopen with no signal (sw.js). Standalone site only: the copy inside Claude has no manifest link.
+if (navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 // Live outings run on the standalone site only, and only once live-config.js holds a Firebase config.
 if (window.PRESS_LIVE_CONFIG && window.PressLive) {
   live = window.PressLive.create({

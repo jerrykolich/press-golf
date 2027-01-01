@@ -63,7 +63,7 @@
 
     function sdk() {
       if (root.PressFB) return Promise.resolve(root.PressFB);
-      return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'live-sdk.js?v=13.5.1'; s.onload = () => ok(root.PressFB); s.onerror = () => { s.remove(); no(new Error('offline')); }; document.head.appendChild(s); });
+      return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'live-sdk.js?v=0078d0fd'; s.onload = () => ok(root.PressFB); s.onerror = () => { s.remove(); no(new Error('offline')); }; document.head.appendChild(s); });
     }
     let app = null;
     function start() {

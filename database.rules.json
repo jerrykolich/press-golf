@@ -1,0 +1,40 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "outings": {
+      "$code": {
+        ".read": "auth != null && data.child('meta/createdAt').val() > now - 2592000000",
+        ".write": "auth != null && !newData.exists() && data.child('meta/owner').val() === auth.uid",
+        "meta": {
+          ".write": "auth != null && !data.exists() && newData.child('owner').val() === auth.uid",
+          ".validate": "$code.matches(/^[A-Z]{3,8}[0-9]{4}$/) && newData.hasChildren(['owner', 'createdAt', 'name', 'course'])",
+          "owner": { ".validate": "newData.val() === auth.uid" },
+          "createdAt": { ".validate": "newData.val() === now" },
+          "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40" },
+          "course": { ".validate": "newData.isString() && newData.val().length <= 600" },
+          "$other": { ".validate": false }
+        },
+        "groups": {
+          "$uid": {
+            ".write": "auth != null && ((auth.uid === $uid && root.child('outings').child($code).child('meta/createdAt').val() > now - 604800000) || (!newData.exists() && root.child('outings').child($code).child('meta/owner').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['name', 'at', 'p'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30" },
+            "at": { ".validate": "newData.val() === now" },
+            "p": {
+              "$i": {
+                ".validate": "$i.matches(/^[0-5]$/) && newData.hasChildren(['n', 'g', 'k'])",
+                "n": { ".validate": "newData.isString() && newData.val().length <= 30" },
+                "g": { ".validate": "newData.isString() && newData.val().length <= 53 && newData.val().matches(/^[0-9,]+$/)" },
+                "k": { ".validate": "newData.isString() && newData.val().length <= 71 && newData.val().matches(/^[-0-9,]+$/)" },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

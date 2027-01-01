@@ -81,7 +81,7 @@ dialog::backdrop{background:#0008}
 .hide{display:none!important}
 @media(prefers-reduced-motion:no-preference){.result{transition:background .2s}}
 </style>
-<script src="core.js?v=77765d39"></script>
+<script src="core.js?v=1b142bd9"></script>
 </head>
 <body>
 <header><div class="row"><div class="sp"><h1>PRE$$</h1><div class="sub" id="sub">Golf bets, tracked not paid</div></div><div class="sub" id="sync"></div></div></header>
@@ -362,7 +362,7 @@ function renderCard() {
     <div class="row" style="margin-top:8px"><select id="sbA" style="flex:1 1 30%" aria-label="Player 1">${P.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select><span class="lbl">vs</span><select id="sbB" style="flex:1 1 30%" aria-label="Player 2">${P.map((p, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
     <div class="row" style="margin-top:8px"><span class="lbl">${PTS() ? 'Points' : '$'} a hole</span><input class="sm" id="sbAmt" inputmode="decimal" value="10"><select id="sbSc" style="width:auto" aria-label="Net or gross"><option value="net">Net</option><option value="gross">Gross</option></select></div>
     <div class="row" style="margin-top:8px"><button class="pri sp" id="sbAdd">Add side bet</button></div>
-    <p class="note">Net: lower net score wins the hole, using the same strokes as the main game. Gross: lower actual score wins. Either way, winning with a real birdie doubles the hole and an eagle triples it. Ties push. Side bets settle between those two players only and aren't in Settle up above.</p></div>
+    <p class="note">Net: lower net score wins the hole, using the same strokes as the main game. Gross: lower actual score wins. A winning birdie doubles the hole and an eagle triples it, judged on the same score: on a net bet, a par with a pop counts as a birdie. Ties push. Side bets settle between those two players only and aren't in Settle up above.</p></div>
   <div class="card"><h2>Hole by hole</h2><div class="scroll"><table>
     <thead><tr><th>Hole</th><th>${R.game === 'sixes' ? 'Dice' : R.game === 'nine' ? 'Points' : 'Hawk'}</th><th>${R.game === 'sixes' ? 'Worth' : R.game === 'nine' ? 'Value' : 'Bet'}</th>${P.map(p => `<th>${esc(p.name.slice(0, 5))}</th>`).join('')}</tr></thead>
     <tbody>${S.holes.map((h, k) => { const hole = R.holes[k];

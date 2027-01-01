@@ -333,7 +333,7 @@
         const par = Number(r.course.par[h]) || 4, G = i => H.net[i] + (H.strokes[i] || 0);
         const gr = sb.scoring === 'gross', na = gr ? G(a) : H.net[a], nb = gr ? G(b) : H.net[b];
         if (na === nb) { holes.push({ winner: null, amount: 0 }); continue; }
-        const w = na < nb ? a : b, gross = G(w); // birdie/eagle multiplier is always on the gross score
+        const w = na < nb ? a : b, gross = gr ? G(w) : H.net[w]; // net bet: net birdie counts (a par with a pop doubles)
         const mult = gross <= par - 2 ? 3 : gross === par - 1 ? 2 : 1;
         const v = amt * mult; total += w === a ? v : -v;
         holes.push({ winner: w, amount: v, mult });

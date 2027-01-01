@@ -81,7 +81,7 @@ dialog::backdrop{background:#0008}
 .hide{display:none!important}
 @media(prefers-reduced-motion:no-preference){.result{transition:background .2s}}
 </style>
-<script src="core.js?v=ed8515b1"></script>
+<script src="core.js?v=77765d39"></script>
 </head>
 <body>
 <header><div class="row"><div class="sp"><h1>PRE$$</h1><div class="sub" id="sub">Golf bets, tracked not paid</div></div><div class="sub" id="sync"></div></div></header>
@@ -103,6 +103,7 @@ const sgn = v => v > 0 ? '+' + money(v) : v < 0 ? money(v) : money(0);
 const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
 const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSf4e8m6VHfK5PlAeppSMeVLNuob1L24M61sRXKi8IkZK8L_zg/viewform'; // Jerry's Google Form link (https://forms.gle/...). The feedback card shows once this is set.
 const KEY = 'hawk-round-v2';
+let lbPer = 'all';
 let R, cur = 0, db = null, saveT = null, applyingRemote = false;
 
 function load() {
@@ -119,12 +120,34 @@ function save() {
 const HKEY = 'press-history';
 const hist = () => { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch (e) { return []; } };
 const scored = rnd => rnd.holes.some(h => Object.values(h.scores || {}).some(v => v !== null && v !== '') || (h.hammers || []).length || (h.dice || []).length || (h.picks || []).length);
+// Saved players: name + index, remembered on this phone so they can be picked next round.
+const RKEY = 'press-roster';
+const roster = () => { try { return JSON.parse(localStorage.getItem(RKEY)) || []; } catch (e) { return []; } };
+const pkey = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function rememberPlayers(players) {
+  const L = roster();
+  players.forEach(p => { if (!p.name || /^Player \d+$/.test(p.name)) return; const k = pkey(p.name), e = L.find(x => pkey(x.name) === k);
+    if (e) { e.name = p.name; e.hi = p.hi; } else L.push({ name: p.name, hi: p.hi }); });
+  L.sort((a, b) => a.name.localeCompare(b.name));
+  try { localStorage.setItem(RKEY, JSON.stringify(L)); } catch (e) {}
+}
+// Leaderboard from past rounds: money rounds only, players matched by name.
+function leaderboard(sinceMs) {
+  const T = {};
+  hist().forEach(x => { if (x.at < sinceMs || !x.round || x.round.pointsOnly) return;
+    let S; try { S = C.scoreRound(x.round); } catch (e) { return; }
+    const best = Math.max(...S.totals);
+    x.round.players.forEach((p, i) => { if (/^Player \d+$/.test(p.name)) return; const k = pkey(p.name), t = T[k] = T[k] || { name: p.name, total: 0, rounds: 0, wins: 0 };
+      t.total += S.totals[i] || 0; t.rounds++; if (best > 0 && S.totals[i] === best) t.wins++; }); });
+  return Object.values(T).sort((a, b) => b.total - a.total);
+}
 function archive(rnd) {
   if (!scored(rnd)) return false;
+  rememberPlayers(rnd.players);
   const keep = R; R = rnd; const text = summaryText(C.scoreRound(rnd)); R = keep;
   const id = rnd.id || String(rnd.updatedAt), list = hist().filter(x => x.id !== id);
   list.unshift({ id, at: rnd.updatedAt || Date.now(), text, round: JSON.parse(JSON.stringify(rnd)) });
-  try { localStorage.setItem(HKEY, JSON.stringify(list.slice(0, 60))); return true; } catch (e) { return false; }
+  try { localStorage.setItem(HKEY, JSON.stringify(list.slice(0, 500))); return true; } catch (e) { return false; }
 }
 function firstOpen() { const S = C.scoreRound(R); const h = S.holes.findIndex(x => !x.complete); return h < 0 ? 17 : h; }
 
@@ -263,6 +286,7 @@ ${NN ? '' : SX && H.solo ? `  <div class="card">
       <button class="sq" data-dn="${i}" aria-label="${esc(p.name)} minus">−</button><div class="sc" ${hs ? '' : 'style="opacity:.4"'}>${hs ? esc(sc) : par}</div><button class="sq" data-up="${i}" aria-label="${esc(p.name)} plus">+</button></div>`; }).join('')}
   </div>
   <div class="result" id="res">${res}</div>
+  ${S.sides.some(m => m.holes[cur]) ? `<div class="note" style="text-align:center">Side bets: ${S.sides.filter(m => m.holes[cur]).map(m => { const x = m.holes[cur]; return x.winner == null ? `${esc(P[m.a].name)}/${esc(P[m.b].name)} push` : `${esc(P[x.winner].name)} wins ${money(x.amount)}${x.mult > 1 ? ' (×' + x.mult + ')' : ''} from ${esc(P[x.winner === m.a ? m.b : m.a].name)}`; }).join(' · ')}</div>` : ''}
   <button id="resetHole" style="width:100%;margin-top:12px">Reset hole ${cur + 1}</button>
   <div class="card" style="margin-top:12px">${rulesHtml(R.game || 'hawk')}</div>`;
   const on = (sel, fn) => { const e = $(sel); if (e) e.onclick = fn; };
@@ -314,6 +338,7 @@ function summaryText(S) {
   const P = R.players, lines = [`PRE$$ ${R.game === 'sixes' ? 'Dicey Roll' : R.game === 'nine' ? '9 Point' : 'Hawk'} ${R.course.name ? '· ' + R.course.name + ' ' : ''}· ${new Date(R.updatedAt).toLocaleDateString()}`];
   P.forEach((p, i) => lines.push(`${p.name}: ${sgn(S.totals[i])}`));
   if (S.settle.length && !PTS()) { lines.push('', 'Settle up:'); S.settle.forEach(t => lines.push(`${P[t.from].name} pays ${P[t.to].name} ${money(t.amount)}`)); }
+  if ((S.sides || []).length) { lines.push('', 'Side bets:'); S.sides.forEach(m => lines.push(m.total ? `${P[m.total > 0 ? m.b : m.a].name} pays ${P[m.total > 0 ? m.a : m.b].name} ${money(Math.abs(m.total))}` : `${P[m.a].name} vs ${P[m.b].name}: all square`)); }
   return R.game === 'wolf' ? lines.join('\n').replace(/Hawk/g, 'Wolf') : lines.join('\n');
 }
 
@@ -329,6 +354,15 @@ function renderCard() {
     <div class="row" style="margin-top:8px"><button class="sp" id="lockH">Lock holes played (${done})</button>${R.holes.some(h => h.lock) ? '<button id="unlockH">Unlock</button>' : ''}</div>
     ${R.holes.some(h => h.lock) ? `<p class="note">Locked: holes ${R.holes.map((h, k) => h.lock ? k + 1 : 0).filter(Boolean).join(', ')}. Changes to bets or handicaps won't move their money.</p>` : ''}
     <p class="note">${done} of 18 holes scored. ${PTS() ? 'Points only: no money is shown anywhere.' : 'This app only keeps track. Pay each other however your group does.'}</p></div>
+  <div class="card"><h2>Side bets</h2>
+    ${S.sides.length ? S.sides.map((m, k) => { const up = m.total > 0 ? m.a : m.b, played = m.holes.filter(Boolean).length;
+      return `<div style="padding:6px 0;border-top:1px solid #0001"><div class="row"><div class="sp"><b>${esc(P[m.a].name)}</b> vs <b>${esc(P[m.b].name)}</b> <span class="lbl">${money(m.amount)} a hole · ${m.scoring}</span></div><button class="sq" data-sdel="${k}" aria-label="Remove side bet">×</button></div>
+        <div class="row"><div class="sp">${m.total ? `<b>${esc(P[up].name)}</b> up` : 'All square'} <span class="lbl">thru ${played}</span></div><div class="num ${m.total ? 'pos' : ''}" style="font-size:22px">${m.total ? money(Math.abs(m.total)) : money(0)}</div></div>
+        <div class="lbl" style="font-size:12px">${m.holes.map((x, h) => x ? `${h + 1}:${x.winner == null ? '=' : esc(P[x.winner].name.slice(0, 3)) + (x.mult > 1 ? '×' + x.mult : '')}` : '').filter(Boolean).join(' · ')}</div></div>`; }).join('') : '<p class="lbl" style="margin-top:0">None yet. Add a head-to-head match between two players.</p>'}
+    <div class="row" style="margin-top:8px"><select id="sbA" style="flex:1 1 30%" aria-label="Player 1">${P.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select><span class="lbl">vs</span><select id="sbB" style="flex:1 1 30%" aria-label="Player 2">${P.map((p, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="row" style="margin-top:8px"><span class="lbl">${PTS() ? 'Points' : '$'} a hole</span><input class="sm" id="sbAmt" inputmode="decimal" value="10"><select id="sbSc" style="width:auto" aria-label="Net or gross"><option value="net">Net</option><option value="gross">Gross</option></select></div>
+    <div class="row" style="margin-top:8px"><button class="pri sp" id="sbAdd">Add side bet</button></div>
+    <p class="note">Net: lower net score wins the hole, using the same strokes as the main game. Gross: lower actual score wins. Either way, winning with a real birdie doubles the hole and an eagle triples it. Ties push. Side bets settle between those two players only and aren't in Settle up above.</p></div>
   <div class="card"><h2>Hole by hole</h2><div class="scroll"><table>
     <thead><tr><th>Hole</th><th>${R.game === 'sixes' ? 'Dice' : R.game === 'nine' ? 'Points' : 'Hawk'}</th><th>${R.game === 'sixes' ? 'Worth' : R.game === 'nine' ? 'Value' : 'Bet'}</th>${P.map(p => `<th>${esc(p.name.slice(0, 5))}</th>`).join('')}</tr></thead>
     <tbody>${S.holes.map((h, k) => { const hole = R.holes[k];
@@ -342,9 +376,25 @@ function renderCard() {
       <div style="white-space:pre-wrap;font-size:14px;margin:6px 0">${esc(x.text.split('\n').slice(1).join('\n'))}</div>
       <div class="row"><button data-hcopy="${k}">Copy</button><button data-hopen="${k}">Open</button><button data-hdel="${k}" style="color:var(--lose)">Delete</button></div></details>`).join('')
       : '<p class="lbl">No saved rounds yet. Tap Save to past rounds, or start a new round, and it lands here.</p>'; })()}
-    <p class="note">Saved on this phone only. Deleting the app or clearing browser data erases them.</p></div>`;
+    <p class="note">Saved on this phone only. Deleting the app or clearing browser data erases them, so download a backup now and then.</p>
+    <div class="row" style="margin-top:8px"><button class="sp" id="bkOut">Download backup</button><label class="btn sp" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restore backup<input type="file" id="bkIn" accept=".json,application/json" style="display:none"></label></div></div>
+  <div class="card"><h2>Leaderboard</h2>
+    <select id="lbPer" aria-label="Leaderboard period">${[['all', 'All time'], ['365', 'Last 12 months'], ['182', 'Last 6 months'], ['90', 'Last 3 months'], ['30', 'Last 30 days']].map(([v, t]) => `<option value="${v}" ${lbPer === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+    ${(() => { const L = leaderboard(lbPer === 'all' ? 0 : Date.now() - (+lbPer) * 864e5); return L.length ? L.map((t, k) => `<div class="row" style="padding:6px 0"><div class="sp"><b>${k + 1}. ${esc(t.name)}</b> <span class="lbl">${t.rounds} round${t.rounds > 1 ? 's' : ''}${t.wins ? ' · ' + t.wins + ' win' + (t.wins > 1 ? 's' : '') : ''}</span></div><div class="num ${cls(t.total)}" style="font-size:22px">${sgn(Math.round(t.total * 100) / 100)}</div></div>`).join('') : '<p class="lbl">Nothing yet. Saved rounds show up here.</p>'; })()}
+    <p class="note">Adds up saved money rounds by player name, so type names the same way each time (pick them from the saved list in Setup). Side bets aren't included.</p></div>`;
+  $('#lbPer').onchange = e => { lbPer = e.target.value; renderCard(); };
+  $('#bkOut').onclick = () => { const blob = new Blob([JSON.stringify({ app: 'press', at: Date.now(), history: hist(), roster: roster() })], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'press-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); };
+  $('#bkIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (d.app !== 'press') throw 0;
+      const H = hist(), ids = new Set(H.map(x => x.id)); (d.history || []).forEach(x => { if (!ids.has(x.id)) H.push(x); }); H.sort((a, b) => b.at - a.at);
+      localStorage.setItem(HKEY, JSON.stringify(H.slice(0, 500))); const Ro = roster(); (d.roster || []).forEach(p => { if (!Ro.some(x => pkey(x.name) === pkey(p.name))) Ro.push(p); }); localStorage.setItem(RKEY, JSON.stringify(Ro)); render();
+    } catch (err) { ask('That file isn\'t a PRE$$ backup.', () => {}); } }); };
   $('#lockH').onclick = () => { S.holes.forEach((h, k) => { if (h.complete) R.holes[k].lock = { strokes: h.strokes.slice(), bet: C.baseBetFor(R, k) }; }); save(); };
   if ($('#unlockH')) $('#unlockH').onclick = () => ask('Unlock all holes? Their money will follow the current bets and handicaps again.', () => { R.holes.forEach(h => delete h.lock); save(); });
+  $('#sbAdd').onclick = () => { const a = +$('#sbA').value, b = +$('#sbB').value, amt = parseFloat($('#sbAmt').value);
+    if (a === b || !(amt > 0)) { $('#sbAdd').textContent = a === b ? 'Pick two different players' : 'Enter an amount'; return; }
+    R.sides = (R.sides || []).concat([{ id: Date.now().toString(36), a, b, amount: amt, scoring: $('#sbSc').value }]); save(); };
+  document.querySelectorAll('[data-sdel]').forEach(b => b.onclick = () => ask('Remove this side bet?', () => { R.sides.splice(+b.dataset.sdel, 1); save(); }));
   $('#saveR').onclick = () => { $('#saveR').textContent = archive(R) ? 'Saved' : 'Nothing scored yet'; setTimeout(renderCard, 900); };
   const L = hist();
   document.querySelectorAll('[data-hcopy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(L[+b.dataset.hcopy].text); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Copy blocked'; } });
@@ -382,11 +432,15 @@ function renderSetup() {
       <p class="note">Each hole is worth a dice roll in dollars, and a 2 (the goucher) is worth $0. Each Pre$$ adds a die to that hole and the rest of its 6-hole match. A hammer doubles the dice on that hole only; a declined hammer concedes the hole at the dice before it. Each winner collects the hole value from one loser.</p>` : ''}
   </div>
   <div class="card"><h2>Players</h2>${SX && !SOLO && P.length === 4 ? '<p class="note" style="margin-top:-6px">Type each name in his cart seat.</p>' : ''}
-    ${P.map((p, i) => `${SX && !SOLO && P.length === 4 ? `<div class="lbl">${seats[i]}</div>` : ''}<div class="row" style="margin-bottom:8px"><input class="sp" ${cp ? 'style="flex:1 1 100%"' : ''} data-pn="${i}" value="${esc(p.name)}" aria-label="Player ${i + 1} name">
+    ${P.map((p, i) => `${SX && !SOLO && P.length === 4 ? `<div class="lbl">${seats[i]}</div>` : ''}<div class="row" style="margin-bottom:8px"><input class="sp" ${cp ? 'style="flex:1 1 100%"' : ''} data-pn="${i}" list="rosterList" autocomplete="off" value="${esc(p.name)}" aria-label="Player ${i + 1} name">
       <button class="sq${p.hi < 0 ? ' on' : ''}" data-plus="${i}" aria-label="${esc(p.name)} plus handicap" aria-pressed="${p.hi < 0}" style="width:34px;padding:0;${p.hi < 0 ? 'background:var(--flag);color:#fff' : ''}">+</button><input class="sm" data-ph="${i}" inputmode="decimal" value="${esc(hiStr(p.hi))}" aria-label="${esc(p.name)} handicap index">${cp ? `<select class="tee" data-pt2="${i}" aria-label="${esc(p.name)} tees"><option value="">${esc(c.tee || '')}</option>${cp.tees.filter(t => t[0] !== c.tee).map(t => opt(esc(t[0]), p.tee || '', esc(t[0]))).join('')}</select>` : ''}<span class="lbl" style="width:52px">${ph[i] < 0 ? 'gives ' + -ph[i] : 'gets ' + ph[i]}</span>
       ${canRm ? `<button class="sq" data-rm="${i}" aria-label="Remove ${esc(p.name)}">×</button>` : ''}</div>`).join('')}
     ${canAdd ? '<button id="addP">Add player</button>' : ''}
-    <p class="note">Type each guy's current GHIN Handicap Index. For a plus handicap, tap + next to his index (or type +2.1); he gives strokes back on the easiest holes, shown as hollow dots. Pick a tee next to a player only if he plays different tees than the group. Set the tee flip on hole 1 with Re-flip. "Gets" is strokes for this round after slope and your scoring rule.</p></div>
+    <p class="note">Type each guy's current GHIN Handicap Index. For a plus handicap, tap + next to his index (or type +2.1); he gives strokes back on the easiest holes, shown as hollow dots. Pick a tee next to a player only if he plays different tees than the group. Set the tee flip on hole 1 with Re-flip. "Gets" is strokes for this round after slope and your scoring rule.</p>
+    <datalist id="rosterList">${roster().map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>
+    <div class="row" style="margin-top:8px"><button class="sp" id="rosterSave">Save these players</button></div>
+    ${roster().length ? `<details style="margin-top:8px"><summary class="lbl">Saved players (${roster().length}): tap a name box to pick one</summary>${roster().map((x, k) => `<div class="row" style="padding:4px 0"><span class="sp">${esc(x.name)} <span class="lbl">${esc(hiStr(x.hi))}</span></span><button class="sq" data-rdel="${k}" aria-label="Remove ${esc(x.name)}">×</button></div>`).join('')}</details>` : ''}
+    <p class="note">Players are saved on this phone when you tap Save these players or save a round. Pick a saved name and his index fills in. Update his index here when GHIN changes, then tap Save again.</p></div>
   <div class="card ${SX || R.game === 'nine' ? 'hide' : ''}"><h2>Money</h2><div class="f">
     <label><span class="lbl">Base bet per hole ($)</span><input id="base" inputmode="decimal" value="${esc(R.baseBet)}"></label>
     <label><span class="lbl">Payout</span><select id="pay">${opt('pot', r.payout, 'Fixed hole value')}${opt('split', r.payout, 'Losers pay bet, split')}${opt('each', r.payout, 'Each loser pays each winner')}</select></label>
@@ -410,13 +464,16 @@ function renderSetup() {
   ${FEEDBACK_URL ? `<div class="card"><h2>Ideas or problems?</h2><p class="note" style="margin-top:0">Want a game or course added, or found something off? Tell us.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none;background:var(--green);color:#fff" href="${FEEDBACK_URL}" target="_blank" rel="noopener">Suggest a game, course or fix</a></div>` : ''}`;
   const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
   const bind = (id, fn) => $(id).onchange = e => { fn(e.target.value); save(); };
-  document.querySelectorAll('[data-pn]').forEach(e => e.onchange = () => { P[+e.dataset.pn].name = e.value.trim() || 'Player'; save(); });
+  document.querySelectorAll('[data-pn]').forEach(e => e.onchange = () => { const p = P[+e.dataset.pn]; p.name = e.value.trim() || 'Player';
+    const saved = roster().find(x => pkey(x.name) === pkey(p.name)); if (saved) { p.name = saved.name; p.hi = saved.hi; } save(); });
+  if ($('#rosterSave')) $('#rosterSave').onclick = () => { rememberPlayers(P); $('#rosterSave').textContent = 'Saved'; setTimeout(render, 800); };
+  document.querySelectorAll('[data-rdel]').forEach(b => b.onclick = () => ask(`Remove ${roster()[+b.dataset.rdel].name} from saved players?`, () => { const L = roster(); L.splice(+b.dataset.rdel, 1); localStorage.setItem(RKEY, JSON.stringify(L)); render(); }));
   document.querySelectorAll('[data-pt2]').forEach(e => e.onchange = () => { P[+e.dataset.pt2].tee = e.value || null; save(); });
   // A plus handicap is stored as a negative index. Typing "+2.1" (as GHIN shows it) means plus 2.1.
   document.querySelectorAll('[data-ph]').forEach(e => e.onchange = () => { const v = e.value.trim(), x = Math.abs(num(v.replace(/^[+-]/, ''), 0)), p = P[+e.dataset.ph];
     p.hi = /^\+/.test(v) ? -x : /^-/.test(v) ? x : (p.hi < 0 ? -x : x); save(); });
   document.querySelectorAll('[data-plus]').forEach(e => e.onclick = () => { const p = P[+e.dataset.plus]; p.hi = -Number(p.hi || 0); save(); });
-  document.querySelectorAll('[data-rm]').forEach(e => e.onclick = () => ask(`Remove ${P[+e.dataset.rm].name}? Scores on this round are cleared.`, () => { P.splice(+e.dataset.rm, 1); R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }]; save(); }));
+  document.querySelectorAll('[data-rm]').forEach(e => e.onclick = () => ask(`Remove ${P[+e.dataset.rm].name}? Scores on this round are cleared.`, () => { const rm = +e.dataset.rm; R.sides = (R.sides || []).filter(m => m.a !== rm && m.b !== rm).map(m => ({ ...m, a: m.a > rm ? m.a - 1 : m.a, b: m.b > rm ? m.b - 1 : m.b })); P.splice(rm, 1); R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }]; save(); }));
   if ($('#addP')) $('#addP').onclick = () => ask('Add a player? Scores on this round are cleared.', () => { P.push({ name: 'Player ' + (P.length + 1), hi: 10 }); R.holes = R.holes.map(() => C.blankHole()); R.orders = [{ from: 0, order: P.map((_, j) => j) }]; save(); });
   if ($('#ptv')) { bind('#ptv', v => r.pointValue = num(v, 1)); bind('#pra', v => r.pressAdd = num(v, 1)); bind('#sweep', v => r.nineSweep = v === 'yes'); bind('#npay', v => r.ninePay = v); }
   bind('#ptsMode', v => R.pointsOnly = v === 'points');

@@ -313,7 +313,33 @@
       holes.push(res);
       if (res.complete) res.delta.forEach((d, i) => totals[i] += d);
     }
-    return { holes, totals: totals.map(t => Math.round(t * 100) / 100), settle: settle(totals) };
+    const out = { holes, totals: totals.map(t => Math.round(t * 100) / 100), settle: settle(totals) };
+    out.sides = scoreSides(r, out);
+    return out;
+  }
+
+  /* ---------- Side bets: head-to-head matches between two players, alongside the main game ----------
+     Each hole: lower net score wins the hole amount; a winning birdie doubles it, an eagle or better triples it
+     (gross vs par). Ties push. A hole counts once any score is entered on it or the main game finished it. */
+  function scoreSides(r, S) {
+    const n = r.players.length;
+    return (r.sides || []).filter(sb => sb.a !== sb.b && sb.a >= 0 && sb.b >= 0 && sb.a < n && sb.b < n).map(sb => {
+      const a = sb.a, b = sb.b, amt = Number(sb.amount) || 0, holes = [];
+      let total = 0; // + means a is up
+      for (let h = 0; h < 18; h++) {
+        const H = S.holes[h], hole = r.holes[h];
+        const started = H.complete || Object.values(hole.scores || {}).some(has);
+        if (!started || !H.net || H.net[a] == null || H.net[b] == null) { holes.push(null); continue; }
+        const par = Number(r.course.par[h]) || 4, G = i => H.net[i] + (H.strokes[i] || 0);
+        const gr = sb.scoring === 'gross', na = gr ? G(a) : H.net[a], nb = gr ? G(b) : H.net[b];
+        if (na === nb) { holes.push({ winner: null, amount: 0 }); continue; }
+        const w = na < nb ? a : b, gross = G(w); // birdie/eagle multiplier is always on the gross score
+        const mult = gross <= par - 2 ? 3 : gross === par - 1 ? 2 : 1;
+        const v = amt * mult; total += w === a ? v : -v;
+        holes.push({ winner: w, amount: v, mult });
+      }
+      return { id: sb.id, a, b, amount: amt, scoring: sb.scoring === 'gross' ? 'gross' : 'net', holes, total };
+    });
   }
 
   function settle(totals) {
@@ -331,6 +357,6 @@
     return out;
   }
 
-  const api = { isSoloDice, ninePoints, ninePointValue, teeFor, PAIRINGS, diceCount, dieVal, COURSES, applyCourse, V, resolvePicks, newRound, blankHole, courseHandicap, playingHandicaps, strokesOnHole, orderAt, hawkFor, baseBetFor, scoreHole, scoreRound, settle, DEFAULT_SI, DEFAULT_PAR };
+  const api = { scoreSides, isSoloDice, ninePoints, ninePointValue, teeFor, PAIRINGS, diceCount, dieVal, COURSES, applyCourse, V, resolvePicks, newRound, blankHole, courseHandicap, playingHandicaps, strokesOnHole, orderAt, hawkFor, baseBetFor, scoreHole, scoreRound, settle, DEFAULT_SI, DEFAULT_PAR };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HawkCore = api;
 })(this);

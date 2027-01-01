@@ -51,11 +51,21 @@
       par: [5, 3, 4, 5, 3, 4, 4, 4, 4, 5, 3, 4, 5, 3, 4, 4, 4, 4],
       si: [7, 11, 5, 3, 17, 15, 1, 9, 13, 8, 12, 6, 4, 18, 16, 2, 10, 14],
       tees: [['Black', 73.8, 135], ['Blue', 71.0, 127], ['White', 69.4, 122], ['Red', 66.2, 118]] },
-    // 27-hole club. This is the 18 18Birdies lists (back nine matches GolfPass's Chapel Creek pars). Unverified against the club card.
-    { id: 'shawnee-gcc', name: 'Shawnee Golf & CC (Shawnee, KS)',
+    // 27-hole club; pars and hole handicaps from the club card (Jerry's photo, 2027-01-01). Ratings/slopes: 18Birdies for
+    // Clear Creek/Heartland Hills; the other two combos borrow those (not published), so treat them as estimates.
+    { id: 'shawnee-gcc', name: 'Shawnee G&CC: Clear Creek / Heartland Hills',
       par: [4, 3, 5, 4, 3, 4, 4, 5, 4, 3, 5, 5, 4, 4, 3, 5, 3, 4],
       si: [12, 16, 4, 8, 18, 6, 14, 2, 10, 13, 5, 1, 9, 11, 15, 3, 17, 7],
-      tees: [['Blue', 72.1, 138], ['Blue/White', 70.9, 135], ['White', 69.4, 130], ['White/Gold', 66.6, 125], ['Gold', 65.2, 121], ['Gold/Red', 64.0, 116], ['Red', 62.9, 111]] }
+      tees: [['Blue', 72.1, 138], ['Blue/White', 70.9, 135], ['White', 69.4, 130], ['White/Gold', 66.6, 125], ['Gold', 65.2, 121], ['Gold/Red', 64.0, 116], ['Red', 62.9, 111]] },
+    { id: 'shawnee-gcc-cc-ch', name: 'Shawnee G&CC: Clear Creek / Chapel Creek',
+      par: [4, 3, 5, 4, 3, 4, 4, 5, 4, 5, 4, 3, 5, 4, 4, 4, 3, 4],
+      si: [12, 16, 4, 8, 18, 6, 14, 2, 10, 3, 11, 15, 7, 13, 1, 5, 17, 9],
+      tees: [['Blue', 72.1, 138], ['White', 69.4, 130], ['Gold', 65.2, 121], ['Red', 62.9, 111]] },
+    // Both nines use odd handicaps on the card, so Heartland Hills (played first) keeps them and Chapel Creek gets +1 (even).
+    { id: 'shawnee-gcc-hh-ch', name: 'Shawnee G&CC: Heartland Hills / Chapel Creek',
+      par: [3, 5, 5, 4, 4, 3, 5, 3, 4, 5, 4, 3, 5, 4, 4, 4, 3, 4],
+      si: [13, 5, 1, 9, 11, 15, 3, 17, 7, 4, 12, 16, 8, 14, 2, 6, 18, 10],
+      tees: [['Blue', 72.1, 138], ['White', 69.4, 130], ['Gold', 65.2, 121], ['Red', 62.9, 111]] }
   ];
   function applyCourse(r, id, tee) {
     const c = COURSES.find(x => x.id === id);

@@ -162,6 +162,11 @@
         () => { unview = null; if (L && L.viewCode === code) { viewEnded = true; status(); if (view()) draw(); } });
     }
     const denied = e => /permission/i.test(e.message + e.code);
+    const seeGroup = () => run(async () => {
+      const code = cleanCode(form.code);
+      if (!isGroupCode(code)) { msg = 'Group codes are a word and six numbers, like EAGLE482713. Ask your scorekeeper for it.'; return; }
+      return follow(code);
+    });
     async function follow(code) {
       await wait(start(), 12000);
       let v, o; try { v = (await wait(fb.F.get(fb.at('views/' + code)), 12000)).val(); o = (await wait(fb.F.get(fb.at('outings/' + String(v.outing).replace(/[^A-Z0-9]/g, ''))), 12000)).val(); }
@@ -250,7 +255,6 @@
     const find = () => run(async () => {
       const code = cleanCode(form.code);
       if (isGroupCode(code)) return follow(code);
-      if (L) { msg = 'Group codes are a word and six numbers, like EAGLE482713. Ask your scorekeeper for it.'; return; }
       if (!/^[A-Z]{3,8}\d{4}$/.test(code)) { msg = 'Codes are a word and four numbers, like EAGLE4827, or six numbers for a group code.'; return; }
       await wait(start(), 12000);
       let s; try { s = await wait(fb.F.get(fb.at('outings/' + code)), 12000); } catch (e) { if (/permission/i.test(e.message + e.code)) { msg = 'No outing with that code. Check it with whoever started it.'; return; } throw e; }
@@ -283,15 +287,24 @@
         ${field('lvGroup', 'Your group\'s name', form.group, groupName(), 'maxlength="30"')}
         <button id="lvStart" class="pri" style="width:100%;margin-top:10px" ${busy ? 'disabled' : ''}>${busy ? 'Connecting…' : 'Start and get a code'}</button>${note}</div>`;
     }
+    // After an outing code: in a group (view only), keeping score, or just the leaderboard.
     function preview() {
-      const R = host.round(), c = JSON.parse(found.meta.course), gs = Object.entries(found.groups), used = host.scored(R), same = sameCourse(R.course, c);
-      return `<div class="card"><h2>${esc(found.meta.name)}</h2><div class="lbl">${esc(c.name || '')}</div>
-        ${gs.length ? `<p class="note">Groups already in. If yours is here, someone is already keeping score, so just watch.</p>${gs.map(([, g]) => `<div style="padding:4px 0"><b>${esc(g.name)}</b> <span class="lbl">${plist(g).map(p => esc(p.n)).join(', ')}</span></div>`).join('')}` : '<p class="note">No groups in yet.</p>'}
+      const R = host.round(), c = JSON.parse(found.meta.course), gs = Object.entries(found.groups), used = host.scored(R), same = sameCourse(R.course, c), pick = found.pick;
+      const choice = (id, title, sub, pri) => `<button id="${id}" class="${pri ? 'pri' : ''}" style="width:100%;margin-top:10px;padding:10px 14px;text-align:left">${title}<span style="display:block;font-weight:400;font-size:14px;opacity:.85">${sub}</span></button>`;
+      return `${msg ? `<div class="card" role="alert"><b>${esc(msg)}</b></div>` : ''}<div class="card"><h2>${esc(found.meta.name)}</h2><div class="lbl">${esc(c.name || '')}</div>
+        ${!pick ? `${gs.length ? `<p class="note">Groups in so far:</p>${gs.map(([, g]) => `<div style="padding:4px 0"><b>${esc(g.name)}</b> <span class="lbl">${plist(g).map(p => esc(p.n)).join(', ')}</span></div>`).join('')}` : '<p class="note">No groups in yet.</p>'}
+        ${choice('lvPickView', 'I\'m in a group', 'View only. See your scorekeeper\'s holes, bets and money, plus the overall leaderboard.', true)}
+        ${choice('lvPickScore', 'I\'m keeping score for my group', 'One phone per group.')}
+        ${choice('lvWatch', 'Just show me the leaderboard', 'Scores for every group, no money.')}
+        <button id="lvBack" style="width:100%;margin-top:10px">Back</button>`
+      : pick === 'view' ? `<p style="margin:10px 0 0">Type your <b>group code</b>: a word and six numbers.</p><p class="note">It's different from the outing code, because it shows your group's money. Your scorekeeper gets it on his Live tab: he taps "Let my group see my screen".</p>
+        ${field('lvCode', 'Group code', form.code, 'EAGLE482713', 'autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="16"')}
+        <button id="lvFollow" class="pri" style="width:100%;margin-top:10px" ${busy ? 'disabled' : ''}>${busy ? 'Connecting…' : 'See my group\'s screen'}</button><button id="lvUnpick" style="width:100%;margin-top:10px">Back</button>`
+      : `${gs.length ? `<p class="note">Already being scored: ${gs.map(([, g]) => esc(g.name)).join(', ')}. If yours is there, go back and pick "I'm in a group".</p>` : ''}
         ${field('lvGroup', 'Your group\'s name', form.group, groupName(), 'maxlength="30"')}
-        ${used && same ? '<button id="lvUse" class="pri" style="width:100%;margin-top:10px">Keep score with the round on this phone</button>' : ''}
-        <button id="lvFresh" class="${used && same ? '' : 'pri'}" style="width:100%;margin-top:10px">${used ? 'Keep score with a new round' : 'Keep score for my group'}</button>
-        ${used ? '<p class="note">A new round saves the one on this phone to Past rounds first.</p>' : ''}
-        <button id="lvWatch" style="width:100%;margin-top:10px">Just watch</button><button id="lvBack" style="width:100%;margin-top:10px">Back</button>${note}</div>`;
+        ${used && same ? '<button id="lvUse" class="pri" style="width:100%;margin-top:10px">Use the round on this phone</button>' : ''}
+        <button id="lvFresh" class="${used && same ? '' : 'pri'}" style="width:100%;margin-top:10px">${used ? 'Start a new round' : 'Start keeping score'}</button>
+        ${used ? '<p class="note">A new round saves the one on this phone to Past rounds first.</p>' : ''}<button id="lvUnpick" style="width:100%;margin-top:10px">Back</button>${note}`}</div>`;
     }
     function joined() {
       const R = host.round(), par = L.course.par, rows = board(par, L.groups, mode), me = fb && fb.uid, warn = [];
@@ -334,11 +347,13 @@
       const on = (s, fn) => { const e = $(s); if (e) e.onclick = fn; };
       for (const [id, k] of [['#lvCode', 'code'], ['#lvName', 'name'], ['#lvGroup', 'group']]) { const e = $(id); if (e) e.oninput = () => { form[k] = e.value; }; }
       on('#lvFind', find); on('#lvStart', startOuting); on('#lvUse', () => join(false)); on('#lvFresh', () => join(true));
-      on('#lvWatch', () => { attach(found.code, 'watch', found.meta); draw(); }); on('#lvBack', () => { found = null; draw(); });
+      on('#lvWatch', () => { attach(found.code, 'watch', found.meta); draw(); }); on('#lvBack', () => { found = null; msg = ''; draw(); });
       on('#lvShare', () => share('#lvShare', `${L.name} live scores on PRE$$. Code: ${L.code}`, L.code));
       on('#lvScreen', shareScreen); on('#lvGroupShare', () => share('#lvGroupShare', `Follow our group on PRE$$, bets and all. Group code: ${L.view.code}`, L.view.code));
       on('#lvStop', () => ask('Stop showing your screen? Your group won\'t get any more updates. The leaderboard keeps going.', () => run(async () => { await wait(start(), 12000); await wait(dropView(), 12000); L.view = null; keep(); })));
-      on('#lvFollow', find);
+      on('#lvFollow', seeGroup);
+      const pick = p => () => { found.pick = p; form.code = ''; msg = ''; draw(); };
+      on('#lvPickView', pick('view')); on('#lvPickScore', pick('score')); on('#lvUnpick', pick(null));
       on('#lvLeave', () => ask(L.dirty && linked() ? 'Leave now? Some scores haven\'t been sent yet and won\'t reach the leaderboard. Your round stays on this phone.' : 'Leave this outing? Your round stays on this phone, and scores already posted stay on the board.', leave));
       on('#lvEnd', () => ask('Close the outing for everyone? The leaderboard is deleted and can\'t be brought back. Each phone keeps its own round.', () => run(async () => { await wait(start(), 12000); if (unsub) { unsub(); unsub = null; } try { await wait(fb.F.remove(fb.at('outings/' + L.code)), 12000); } catch (e) { listen(); throw e; } leave(); })));
       box.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => { mode = b.dataset.lm; draw(); });

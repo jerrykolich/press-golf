@@ -78,15 +78,17 @@ dialog::backdrop{background:#0008}
 .die.g{opacity:.55;text-decoration:line-through}
 .rules summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .rules ul{margin:4px 0 0;padding-left:20px}.rules li{margin:6px 0;font-size:15px}
-.hide{display:none!important}
+.hide,.view .own{display:none!important}
+#viewBar{display:flex;align-items:center;gap:8px;max-width:640px;margin:0 auto;padding:8px max(3vw,14px) 0;font-weight:600}
 @media(prefers-reduced-motion:no-preference){.result{transition:background .2s}}
 </style>
 <script src="core.js?v=99e4ba01"></script>
 <script src="live-config.js?v=980c166d"></script>
-<script src="live.js?v=13d2ac93"></script>
+<script src="live.js?v=a4372ccb"></script>
 </head>
 <body>
 <header><div class="row"><div class="sp"><h1>PRE$$</h1><div class="sub" id="sub">Golf bets, tracked not paid</div></div><div class="sub" id="sync"></div></div></header>
+<div id="viewBar" class="hide"></div>
 <main>
   <section id="v-play"></section>
   <section id="v-card" class="hide"></section>
@@ -113,7 +115,25 @@ function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === C.V) { R = s; return; } } catch (e) {}
   R = C.newRound();
 }
+// Watching your scorekeeper's screen (live.js): R is their round, mine is set aside untouched, and nothing on screen can change it.
+let mine = null, seen = null, follow = true;
+function watchRound(v) { // v = { R, cur, label }, or null to go back to this phone's own round
+  if (v) { if (!mine) { mine = { R, cur }; follow = true; } seen = v; R = JSON.parse(JSON.stringify(v.R)); if (follow) cur = v.cur; flip = null; }
+  else if (mine) { R = mine.R; cur = mine.cur; mine = seen = null; flip = null; }
+  document.body.classList.toggle('view', !!seen); render();
+}
+function viewOnly() {
+  const bar = $('#viewBar'); bar.classList.toggle('hide', !seen); if (!seen) return;
+  follow = cur === seen.cur;
+  bar.innerHTML = `<span class="sp">View only · ${esc(seen.label)}</span>${follow ? '' : `<button id="goLive">Go to hole ${seen.cur + 1}</button>`}`;
+  if (!follow) $('#goLive').onclick = () => { cur = seen.cur; location.hash = 'play'; render(); };
+  document.querySelectorAll('#v-play,#v-card,#v-setup').forEach(s => {
+    s.querySelectorAll('button,.btn').forEach(b => { if (b.matches('.die')) b.disabled = true; else if (!b.matches('#prev,#next,#copy')) b.remove(); });
+    s.querySelectorAll('input,select').forEach(e => { e.disabled = true; });
+  });
+}
 function save() {
+  if (seen) return watchRound(seen);
   R.updatedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {}
   if (db && !applyingRemote) { clearTimeout(saveT); saveT = setTimeout(pushRemote, 700); }
@@ -365,8 +385,8 @@ function renderCard() {
       return `<div style="padding:6px 0;border-top:1px solid #0001"><div class="row"><div class="sp"><b>${esc(P[m.a].name)}</b> vs <b>${esc(P[m.b].name)}</b> <span class="lbl">${money(m.amount)} a hole · ${m.scoring}</span></div><button class="sq" data-sdel="${k}" aria-label="Remove side bet">×</button></div>
         <div class="row"><div class="sp">${m.total ? `<b>${esc(P[up].name)}</b> up` : 'All square'} <span class="lbl">thru ${played}</span></div><div class="num ${m.total ? 'pos' : ''}" style="font-size:22px">${m.total ? money(Math.abs(m.total)) : money(0)}</div></div>
         <div class="lbl" style="font-size:12px">${m.holes.map((x, h) => x ? `${h + 1}:${x.winner == null ? '=' : esc(P[x.winner].name.slice(0, 3)) + (x.mult > 1 ? '×' + x.mult : '')}` : '').filter(Boolean).join(' · ')}</div></div>`; }).join('') : '<p class="lbl" style="margin-top:0">None yet. Add a head-to-head match between two players.</p>'}
-    <div class="row" style="margin-top:8px"><select id="sbA" style="flex:1 1 30%" aria-label="Player 1">${P.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select><span class="lbl">vs</span><select id="sbB" style="flex:1 1 30%" aria-label="Player 2">${P.map((p, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
-    <div class="row" style="margin-top:8px"><span class="lbl">${PTS() ? 'Points' : '$'} a hole</span><input class="sm" id="sbAmt" inputmode="decimal" value="10"><select id="sbSc" style="width:auto" aria-label="Net or gross"><option value="net">Net</option><option value="gross">Gross</option></select></div>
+    <div class="row own" style="margin-top:8px"><select id="sbA" style="flex:1 1 30%" aria-label="Player 1">${P.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select><span class="lbl">vs</span><select id="sbB" style="flex:1 1 30%" aria-label="Player 2">${P.map((p, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="row own" style="margin-top:8px"><span class="lbl">${PTS() ? 'Points' : '$'} a hole</span><input class="sm" id="sbAmt" inputmode="decimal" value="10"><select id="sbSc" style="width:auto" aria-label="Net or gross"><option value="net">Net</option><option value="gross">Gross</option></select></div>
     <div class="row" style="margin-top:8px"><button class="pri sp" id="sbAdd">Add side bet</button></div>
     <p class="note">Net: lower net score wins the hole, using the same strokes as the main game. Gross: lower actual score wins. A winning birdie doubles the hole and an eagle triples it, judged on the same score: on a net bet, a par with a pop counts as a birdie. Ties push. Side bets settle between those two players only and aren't in Settle up above.</p></div>
   <div class="card"><h2>Hole by hole</h2><div class="scroll"><table>
@@ -378,13 +398,13 @@ function renderCard() {
       return `<tr data-h="${k}" style="cursor:pointer"><td>${k + 1}</td><td style="text-align:left">${esc(P[h.hawk].name.slice(0, 5) + how)}</td><td>${money(h.bet)}${h.mult > 1 ? '×' + h.mult : ''}</td>${P.map((_, i) => `<td class="${cls(h.delta[i])}">${h.complete ? (h.delta[i] ? sgn(h.delta[i]) : '·') : ''}</td>`).join('')}</tr>`; }).join('')}</tbody>
     <tfoot><tr><td colspan="3">Total</td>${P.map((_, i) => `<td class="${cls(S.totals[i])}">${sgn(S.totals[i])}</td>`).join('')}</tr></tfoot>
   </table></div><p class="note">Tap a hole to open it.</p></div>
-  <div class="card"><h2>Past rounds</h2>${(() => { const L = hist(); return L.length ? L.map((x, k) => `<details style="padding:6px 0;border-top:1px solid #0001"><summary><b>${esc(new Date(x.at).toLocaleDateString())}</b> · ${esc(x.text.split('\n')[0].replace(/^PRE\$\$ /, '').replace(/ · [^·]*$/, ''))}</summary>
+  <div class="card own"><h2>Past rounds</h2>${(() => { const L = hist(); return L.length ? L.map((x, k) => `<details style="padding:6px 0;border-top:1px solid #0001"><summary><b>${esc(new Date(x.at).toLocaleDateString())}</b> · ${esc(x.text.split('\n')[0].replace(/^PRE\$\$ /, '').replace(/ · [^·]*$/, ''))}</summary>
       <div style="white-space:pre-wrap;font-size:14px;margin:6px 0">${esc(x.text.split('\n').slice(1).join('\n'))}</div>
       <div class="row"><button data-hcopy="${k}">Copy</button><button data-hopen="${k}">Open</button><button data-hdel="${k}" style="color:var(--lose)">Delete</button></div></details>`).join('')
       : '<p class="lbl">No saved rounds yet. Tap Save to past rounds, or start a new round, and it lands here.</p>'; })()}
     <p class="note">Saved on this phone only. Deleting the app or clearing browser data erases them, so download a backup now and then.</p>
     <div class="row" style="margin-top:8px"><button class="sp" id="bkOut">Download backup</button><label class="btn sp" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restore backup<input type="file" id="bkIn" accept=".json,application/json" style="display:none"></label></div></div>
-  <div class="card"><h2>Leaderboard</h2>
+  <div class="card own"><h2>Leaderboard</h2>
     <select id="lbPer" aria-label="Leaderboard period">${[['all', 'All time'], ['365', 'Last 12 months'], ['182', 'Last 6 months'], ['90', 'Last 3 months'], ['30', 'Last 30 days']].map(([v, t]) => `<option value="${v}" ${lbPer === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
     ${(() => { const L = leaderboard(lbPer === 'all' ? 0 : Date.now() - (+lbPer) * 864e5); return L.length ? L.map((t, k) => `<div class="row" style="padding:6px 0"><div class="sp"><b>${k + 1}. ${esc(t.name)}</b> <span class="lbl">${t.rounds} round${t.rounds > 1 ? 's' : ''}${t.wins ? ' · ' + t.wins + ' win' + (t.wins > 1 ? 's' : '') : ''}</span></div><div class="num ${cls(t.total)}" style="font-size:22px">${sgn(Math.round(t.total * 100) / 100)}</div></div>`).join('') : '<p class="lbl">Nothing yet. Saved rounds show up here.</p>'; })()}
     <p class="note">Adds up saved money rounds by player name, so type names the same way each time (pick them from the saved list in Setup). Side bets aren't included.</p></div>`;
@@ -449,7 +469,7 @@ function renderSetup() {
     <p class="note">Type each guy's current GHIN Handicap Index. For a plus handicap, tap + next to his index (or type +2.1); he gives strokes back on the easiest holes, shown as hollow dots. Pick a tee next to a player only if he plays different tees than the group. Set the tee flip on hole 1 with Re-flip. "Gets" is strokes for this round after slope and your scoring rule.</p>
     <datalist id="rosterList">${roster().map(x => `<option value="${esc(x.name)}"></option>`).join('')}</datalist>
     <div class="row" style="margin-top:8px"><button class="sp" id="rosterSave">Save these players</button></div>
-    ${roster().length ? `<details style="margin-top:8px"><summary class="lbl">Saved players (${roster().length}): tap a name box to pick one</summary>${roster().map((x, k) => `<div class="row" style="padding:4px 0"><span class="sp">${esc(x.name)} <span class="lbl">${esc(hiStr(x.hi))}</span></span><button class="sq" data-rdel="${k}" aria-label="Remove ${esc(x.name)}">×</button></div>`).join('')}</details>` : ''}
+    ${roster().length ? `<details class="own" style="margin-top:8px"><summary class="lbl">Saved players (${roster().length}): tap a name box to pick one</summary>${roster().map((x, k) => `<div class="row" style="padding:4px 0"><span class="sp">${esc(x.name)} <span class="lbl">${esc(hiStr(x.hi))}</span></span><button class="sq" data-rdel="${k}" aria-label="Remove ${esc(x.name)}">×</button></div>`).join('')}</details>` : ''}
     <p class="note">Players are saved on this phone when you tap Save these players or save a round. Pick a saved name and his index fills in. Update his index here when GHIN changes, then tap Save again.</p></div>
   <div class="card ${SX || R.game === 'nine' ? 'hide' : ''}"><h2>Money</h2><div class="f">
     <label><span class="lbl">Base bet per hole ($)</span><input id="base" inputmode="decimal" value="${esc(R.baseBet)}"></label>
@@ -535,7 +555,7 @@ function render() {
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('#sub').textContent = (R.game === 'sixes' ? 'Dicey Roll' : R.game === 'nine' ? '9 Point' : 'Hawk') + ' · ' + (R.course.name ? R.course.name + ' · ' : '') + R.players.length + ' players' + (R.game === 'sixes' ? '' : R.game === 'nine' ? (PTS() ? '' : ' · ' + money(R.rules.pointValue || 1) + '/pt') : ' · ' + money(R.baseBet) + ' base');
   if (v === 'play') renderPlay(); else if (v === 'card') renderCard(); else if (v === 'live') live.draw(); else if (!document.activeElement?.matches?.('#v-setup input')) renderSetup();
-  wolfify(); noDollars();
+  wolfify(); noDollars(); viewOnly();
 }
 
 /* Optional shared round: everyone who opens the link sees the same live round. Falls back to this phone only. */
@@ -572,7 +592,7 @@ if (navigator.serviceWorker && document.querySelector('link[rel=manifest]')) nav
 // Live outings run on the standalone site only, and only once live-config.js holds a Firebase config.
 if (window.PRESS_LIVE_CONFIG && window.PressLive) {
   live = window.PressLive.create({
-    C, esc, ask, scored, save, round: () => R, go: h => { cur = h; flip = null; },
+    C, esc, ask, scored, save, watchRound, cur: () => cur, round: () => R, go: h => { cur = h; flip = null; },
     store: () => { R.updatedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {} },
     // Get this phone's round ready for an outing: same players and game, the outing's course.
     fresh: c => {

@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="PRE$$">
 <title>PRE$$</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: a caddie's scorecard, quick and plain, money in big numbers.
    IDEA: the pencil scorecard clipped to the cart, with the Hawk's pick on top.
@@ -82,15 +82,18 @@ dialog::backdrop{background:#0008}
 @media(prefers-reduced-motion:no-preference){.result{transition:background .2s}}
 </style>
 <script src="core.js?v=1b142bd9"></script>
+<script src="live-config.js?v=980c166d"></script>
+<script src="live.js?v=13d2ac93"></script>
 </head>
 <body>
 <header><div class="row"><div class="sp"><h1>PRE$$</h1><div class="sub" id="sub">Golf bets, tracked not paid</div></div><div class="sub" id="sync"></div></div></header>
 <main>
   <section id="v-play"></section>
   <section id="v-card" class="hide"></section>
+  <section id="v-live" class="hide"></section>
   <section id="v-setup" class="hide"></section>
 </main>
-<nav><a href="#play" data-v="play">Hole</a><a href="#card" data-v="card">Tally</a><a href="#setup" data-v="setup">Setup</a></nav>
+<nav><a href="#play" data-v="play">Hole</a><a href="#card" data-v="card">Tally</a><a href="#live" data-v="live" class="lvOnly hide">Live</a><a href="#setup" data-v="setup">Setup</a></nav>
 <dialog id="dlg"><p id="dlgMsg"></p><div class="row"><button id="dlgNo" class="sp">Cancel</button><button id="dlgYes" class="pri sp">Yes</button></div></dialog>
 <script>
 {
@@ -104,7 +107,7 @@ const cls = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
 const FEEDBACK_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSf4e8m6VHfK5PlAeppSMeVLNuob1L24M61sRXKi8IkZK8L_zg/viewform'; // Jerry's Google Form link (https://forms.gle/...). The feedback card shows once this is set.
 const KEY = 'hawk-round-v2';
 let lbPer = 'all';
-let R, cur = 0, db = null, saveT = null, applyingRemote = false;
+let R, cur = 0, db = null, saveT = null, applyingRemote = false, live = null; // live: multi-group outings (live.js), only when live-config.js is filled in
 
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === C.V) { R = s; return; } } catch (e) {}
@@ -115,6 +118,7 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {}
   if (db && !applyingRemote) { clearTimeout(saveT); saveT = setTimeout(pushRemote, 700); }
   render();
+  if (live) live.changed();
 }
 // Past rounds live on this phone only (no login). A round is saved when you tap Save, start a new round, or clear.
 const HKEY = 'press-history';
@@ -287,8 +291,10 @@ ${NN ? '' : SX && H.solo ? `  <div class="card">
   </div>
   <div class="result" id="res">${res}</div>
   ${S.sides.some(m => m.holes[cur]) ? `<div class="note" style="text-align:center">Side bets: ${S.sides.filter(m => m.holes[cur]).map(m => { const x = m.holes[cur]; return x.winner == null ? `${esc(P[m.a].name)}/${esc(P[m.b].name)} push` : `${esc(P[x.winner].name)} wins ${money(x.amount)}${x.mult > 1 ? ' (×' + x.mult + ')' : ''} from ${esc(P[x.winner === m.a ? m.b : m.a].name)}`; }).join(' · ')}</div>` : ''}
+  ${live ? live.postButton(cur) : ''}
   <button id="resetHole" style="width:100%;margin-top:12px">Reset hole ${cur + 1}</button>
   <div class="card" style="margin-top:12px">${rulesHtml(R.game || 'hawk')}</div>`;
+  if (live) live.bindPost(cur);
   const on = (sel, fn) => { const e = $(sel); if (e) e.onclick = fn; };
   on('#resetHole', () => ask(`Clear everything on hole ${cur + 1}? Other holes stay as they are.`, () => { R.holes[cur] = C.blankHole(); save(); }));
   on('#prev', () => { cur = (cur + 17) % 18; flip = null; render(); });
@@ -523,11 +529,12 @@ function wolfify() {
   }
 }
 function render() {
-  const v = ['play', 'card', 'setup'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'play';
+  if (live) live.tick(cur);
+  const v = ['play', 'card', 'setup'].concat(live ? 'live' : []).includes(location.hash.slice(1)) ? location.hash.slice(1) : 'play';
   document.querySelectorAll('main>section').forEach(s => s.classList.toggle('hide', s.id !== 'v-' + v));
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('#sub').textContent = (R.game === 'sixes' ? 'Dicey Roll' : R.game === 'nine' ? '9 Point' : 'Hawk') + ' · ' + (R.course.name ? R.course.name + ' · ' : '') + R.players.length + ' players' + (R.game === 'sixes' ? '' : R.game === 'nine' ? (PTS() ? '' : ' · ' + money(R.rules.pointValue || 1) + '/pt') : ' · ' + money(R.baseBet) + ' base');
-  if (v === 'play') renderPlay(); else if (v === 'card') renderCard(); else if (!document.activeElement?.matches?.('#v-setup input')) renderSetup();
+  if (v === 'play') renderPlay(); else if (v === 'card') renderCard(); else if (v === 'live') live.draw(); else if (!document.activeElement?.matches?.('#v-setup input')) renderSetup();
   wolfify(); noDollars();
 }
 
@@ -560,6 +567,22 @@ load(); cur = firstOpen();
 window.addEventListener('hashchange', render);
 document.addEventListener('focusout', () => setTimeout(() => { if (location.hash === '#setup' && !document.activeElement?.matches?.('#v-setup input')) render(); }, 0));
 render(); connect();
+// Reopen with no signal (sw.js). Standalone site only: the copy inside Claude has no manifest link.
+if (navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+// Live outings run on the standalone site only, and only once live-config.js holds a Firebase config.
+if (window.PRESS_LIVE_CONFIG && window.PressLive) {
+  live = window.PressLive.create({
+    C, esc, ask, scored, save, round: () => R, go: h => { cur = h; flip = null; },
+    store: () => { R.updatedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {} },
+    // Get this phone's round ready for an outing: same players and game, the outing's course.
+    fresh: c => {
+      if (scored(R)) { archive(R); const n = C.newRound(R.players), o = R; Object.assign(n, { game: o.game, carts: o.carts, pointsOnly: o.pointsOnly, rules: o.rules, baseBet: o.baseBet, course: o.course }); R = n; cur = 0; }
+      if (!c.preset || c.preset !== R.course.preset) { R.players.forEach(p => { p.tee = null; }); R.course = { name: c.name, par: c.par.slice(), si: c.si.slice(), slope: c.slope, rating: c.rating, preset: c.preset, tee: c.tee }; }
+      else Object.assign(R.course, { par: c.par.slice(), si: c.si.slice() });
+    }
+  });
+  render();
+}
 }
 </script>
 </body>

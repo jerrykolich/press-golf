@@ -502,8 +502,8 @@ function renderSetup() {
   if ($('#tee')) bind('#tee', v => C.applyCourse(R, c.preset, v)); bind('#slope', v => c.slope = num(v, 113)); bind('#rating', v => c.rating = num(v, 72));
   bind('#scoring', v => r.scoring = v); bind('#allow', v => r.allowance = num(v, 100));
   document.querySelectorAll('[data-g]').forEach(e => e.onchange = () => { c[e.dataset.g][+e.dataset.i] = num(e.value, c[e.dataset.g][+e.dataset.i]); save(); });
-  $('#wipe').onclick = () => ask('Clear every score and every player? The round is saved to Past rounds on the Tally tab first.', () => { archive(R); const n = C.newRound(); n.course = c; n.rules = r; n.game = R.game; n.baseBet = R.baseBet; R = n; cur = 0; save(); });
-  $('#newR').onclick = () => ask('Start a new round? This one is saved to Past rounds on the Tally tab.', () => { archive(R); const n = C.newRound(P); n.course = c; n.rules = r; n.orders = [{ from: 0, order: C.orderAt(R, 0).order }]; n.baseBet = R.baseBet; R = n; cur = 0; save(); location.hash = 'play'; });
+  $('#wipe').onclick = () => ask('Clear every score and every player? The round is saved to Past rounds on the Tally tab first.', () => { archive(R); const n = C.newRound(); n.course = c; n.rules = r; n.game = R.game; n.pointsOnly = R.pointsOnly; n.baseBet = R.baseBet; R = n; cur = 0; save(); });
+  $('#newR').onclick = () => ask('Start a new round? This one is saved to Past rounds on the Tally tab.', () => { archive(R); const n = C.newRound(P); n.course = c; n.rules = r; n.game = R.game; n.carts = R.carts; n.pointsOnly = R.pointsOnly; n.orders = [{ from: 0, order: C.orderAt(R, 0).order }]; n.baseBet = R.baseBet; R = n; cur = 0; save(); location.hash = 'play'; });
 }
 
 // Wolf is Hawk with a different name: swap the word everywhere on screen except the game picker.

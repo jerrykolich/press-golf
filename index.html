@@ -383,7 +383,11 @@ function renderCard() {
     ${(() => { const L = leaderboard(lbPer === 'all' ? 0 : Date.now() - (+lbPer) * 864e5); return L.length ? L.map((t, k) => `<div class="row" style="padding:6px 0"><div class="sp"><b>${k + 1}. ${esc(t.name)}</b> <span class="lbl">${t.rounds} round${t.rounds > 1 ? 's' : ''}${t.wins ? ' · ' + t.wins + ' win' + (t.wins > 1 ? 's' : '') : ''}</span></div><div class="num ${cls(t.total)}" style="font-size:22px">${sgn(Math.round(t.total * 100) / 100)}</div></div>`).join('') : '<p class="lbl">Nothing yet. Saved rounds show up here.</p>'; })()}
     <p class="note">Adds up saved money rounds by player name, so type names the same way each time (pick them from the saved list in Setup). Side bets aren't included.</p></div>`;
   $('#lbPer').onchange = e => { lbPer = e.target.value; renderCard(); };
-  $('#bkOut').onclick = () => { const blob = new Blob([JSON.stringify({ app: 'press', at: Date.now(), history: hist(), roster: roster() })], { type: 'application/json' });
+  $('#bkOut').onclick = async () => { const data = JSON.stringify({ app: 'press', at: Date.now(), history: hist(), roster: roster() }), filename = 'press-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+    // Inside Claude the page can't use a plain download link, so use the viewer's save.
+    const dl = window.claude && window.claude.use ? await Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 1500))]) : null;
+    if (dl) { try { await dl.save({ filename, data }); } catch (e) {} return; }
+    const blob = new Blob([data], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'press-backup-' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); a.remove(); };
   $('#bkIn').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const d = JSON.parse(t); if (d.app !== 'press') throw 0;
       const H = hist(), ids = new Set(H.map(x => x.id)); (d.history || []).forEach(x => { if (!ids.has(x.id)) H.push(x); }); H.sort((a, b) => b.at - a.at);
